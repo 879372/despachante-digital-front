@@ -1,4 +1,4 @@
-import { Check, Copy, Download, FileText, Loader2, MessageCircle, RefreshCw, RotateCcw, Send, X } from "lucide-react";
+import { Check, Download, FileText, Loader2, MessageCircle, RefreshCw, RotateCcw, Send, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, brl, dataHora } from "../api";
@@ -6,15 +6,6 @@ import { apiUrl } from "../api-url";
 import { Botao, Esqueleto, PlacaMini, Status, useToast } from "../components/ui";
 import { guardarPedido } from "./armazenamento";
 import LayoutPublico from "./LayoutPublico";
-
-const rotulo = (k) => String(k).replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
-function Dados({ valor }) {
-  if (valor === null || valor === undefined || valor === "") return <span className="suave">—</span>;
-  if (Array.isArray(valor)) return <div>{valor.map((v, i) => <Dados key={i} valor={v} />)}</div>;
-  if (typeof valor === "object") return <dl className="dados">{Object.entries(valor).map(([k, v]) => <div key={k}><dt>{rotulo(k)}</dt><dd><Dados valor={v} /></dd></div>)}</dl>;
-  if (typeof valor === "boolean") return valor ? "Sim" : "Não";
-  return String(valor);
-}
 
 export default function PedidoPublico() {
   const { token } = useParams();
@@ -44,7 +35,6 @@ export default function PedidoPublico() {
 
   const aberto = ["PENDENTE", "PROCESSANDO"].includes(p.status);
   const falhou = ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status);
-  const dados = p.resultado?.dados ?? p.resultado;
   const etapas = [{ n: "Pago", I: Send, feita: true }];
   if (p.assincrono) etapas.push({ n: "Emitindo no órgão", I: Loader2, feita: !aberto, atual: aberto });
   etapas.push(falhou ? { n: p.status_display, I: X, erro: true } : { n: "Concluído", I: Check, feita: p.status === "SUCESSO", atual: aberto && !p.assincrono });
@@ -64,13 +54,6 @@ export default function PedidoPublico() {
           ))}
         </div>
 
-        {p.codigo_seguranca && (
-          <div className="resultado-destaque">
-            <span className="suave">Código de segurança do CRV</span>
-            <div className="codigo">{p.codigo_seguranca}</div>
-            <Botao variante="primario" icone={Copy} onClick={async () => { await navigator.clipboard.writeText(p.codigo_seguranca); toast("Código copiado!"); }}>Copiar código</Botao>
-          </div>
-        )}
         {p.tem_documento && (
           <div className="documento-pronto">
             <div className="item-icone verde"><FileText size={22} /></div>
@@ -78,17 +61,12 @@ export default function PedidoPublico() {
             <a href={apiUrl(`/publico/pedido/${token}/documento/`)}><Botao variante="primario" icone={Download}>Baixar PDF</Botao></a>
           </div>
         )}
-        {!p.codigo_seguranca && !p.tem_documento && p.mensagem && (
+        {!p.tem_documento && p.mensagem && (
           <div className={`aviso ${aberto ? "info" : p.status === "SUCESSO" ? "ok" : "erro"}`}>
             {p.reembolsado ? <RotateCcw size={18} /> : null}<span>{p.mensagem}</span>
           </div>
         )}
         {(aberto || p.status === "ERRO") && <Botao icone={RefreshCw} carregando={verificando} onClick={verificar}>Verificar andamento</Botao>}
-        {p.status === "SUCESSO" && dados && typeof dados === "object" && Object.keys(dados).length > 0 && (
-          <details className="mais" open={!p.tem_documento && !p.codigo_seguranca}>
-            <summary>Ver todos os dados retornados</summary><Dados valor={dados} />
-          </details>
-        )}
         <div className="aviso info" style={{ marginTop: 20, marginBottom: 0 }}>
           <MessageCircle size={18} /><span>Este link também foi enviado para o seu e-mail. Não compartilhe: ele dá acesso ao resultado. Dúvidas? Use o chat no canto da tela.</span>
         </div>

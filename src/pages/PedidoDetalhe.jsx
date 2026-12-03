@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Copy, Download, FileText, Loader2, MessageCircle, RefreshCw, Send, X } from "lucide-react";
+import { ArrowLeft, Check, Download, FileText, Loader2, MessageCircle, RefreshCw, Send, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, baixar, brl, dataHora } from "../api";
@@ -69,11 +69,6 @@ export default function PedidoDetalhe() {
     setVerificando(false);
   };
 
-  const copiar = async () => {
-    await navigator.clipboard.writeText(pedido.codigo_seguranca);
-    toast("Código copiado!");
-  };
-
   const baixarDoc = async () => {
     setBaixando(true);
     try { await baixar(`/pedidos/${id}/documento/`, `${pedido.servico_codigo}-${pedido.placa}.pdf`); } catch (e) { toast(e.message, "erro"); }
@@ -101,23 +96,15 @@ export default function PedidoDetalhe() {
 
           <LinhaTempo pedido={pedido} />
 
-          {pedido.codigo_seguranca && (
-            <div className="resultado-destaque">
-              <span className="suave">Código de segurança do CRV</span>
-              <div className="codigo">{pedido.codigo_seguranca}</div>
-              <Botao variante="primario" icone={Copy} onClick={copiar}>Copiar código</Botao>
-            </div>
-          )}
-
           {pedido.tem_documento && (
             <div className="documento-pronto">
               <div className="item-icone verde"><FileText size={22} /></div>
-              <div><strong>{pedido.servico_codigo === "comunicado-venda" ? "Comprovante de venda disponível" : "CRLV-e disponível"}</strong><p className="suave">Documento em PDF pronto para baixar e imprimir.</p></div>
+              <div><strong>{pedido.servico_codigo === "comunicado-venda" ? "Comprovante de venda disponível" : pedido.servico_codigo === "codigo-seguranca" ? "PDF da consulta disponível" : "CRLV-e disponível"}</strong><p className="suave">Documento em PDF pronto para baixar e imprimir.</p></div>
               <Botao variante="primario" icone={Download} carregando={baixando} onClick={baixarDoc}>Baixar PDF</Botao>
             </div>
           )}
 
-          {pedido.mensagem && !pedido.codigo_seguranca && !pedido.tem_documento && (
+          {pedido.mensagem && !pedido.tem_documento && (
             <div className={`aviso ${aberto ? "info" : pedido.status === "SUCESSO" ? "ok" : "erro"}`}>{pedido.mensagem}</div>
           )}
 
@@ -125,7 +112,7 @@ export default function PedidoDetalhe() {
             <Botao icone={RefreshCw} carregando={verificando} onClick={verificar}>Verificar andamento agora</Botao>
           )}
 
-          {temDados && (
+          {usuario.is_staff && temDados && (
             <details className="mais" open={!pedido.tem_documento && !pedido.codigo_seguranca}>
               <summary>Ver todos os dados retornados</summary>
               <Dados valor={dados} />
