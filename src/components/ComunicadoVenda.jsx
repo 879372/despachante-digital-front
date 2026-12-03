@@ -3,6 +3,18 @@ import { api } from "../api";
 import { Campo } from "./ui";
 
 const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
+const digitos = (valor, limite) => String(valor).replace(/\D/g, "").slice(0, limite);
+const mascara = (valor, formato) => {
+  const numeros = digitos(valor, (formato.match(/#/g) || []).length);
+  let indice = 0;
+  let resultado = "";
+  for (const caractere of formato) {
+    if (indice >= numeros.length) break;
+    resultado += caractere === "#" ? numeros[indice++] : caractere;
+  }
+  return resultado;
+};
+const exemplosEndereco = { cep: "00000-000", logradouro: "Ex.: Rua das Flores", numero: "Ex.: 123 ou S/N", bairro: "Ex.: Centro", complemento: "Ex.: Apto 201 (opcional)", cidade_nome: "Ex.: Fortaleza", cidade_ibge: "Ex.: 2304400" };
 export const novoComunicado = () => ({
   vendedor: { tipo_pessoa: "F", documento: "", nome: "" },
   comprador: { tipo_pessoa: "F", documento: "", nome: "" },
@@ -24,7 +36,7 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange },
   const alterar = (campo, valor) => onChange((anterior) => ({ ...anterior, [campo]: valor }));
   const grupo = (nome, campo, valor) => onChange((anterior) => ({ ...anterior, [nome]: { ...anterior[nome], [campo]: valor } }));
   const campo = (nome, rotulo, tipo = "text", extra = {}) => (
-    <Campo rotulo={rotulo} key={nome}><input type={tipo} required value={dados[nome]} onChange={(e) => alterar(nome, e.target.value)} {...extra} /></Campo>
+    <Campo rotulo={rotulo} key={nome}><input type={tipo} required value={dados[nome]} onChange={(e) => alterar(nome, extra.inputMode === "numeric" ? digitos(e.target.value, extra.maxLength) : e.target.value)} {...extra} /></Campo>
   );
   const consultarCep = async (valor) => {
     const cep = valor.replace(/\D/g, "");
@@ -69,35 +81,35 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange },
         <section key={nome}>
           <h3>{titulo}</h3>
           <div className="form-grade">
-            <Campo rotulo="Tipo de pessoa"><select value={dados[nome].tipo_pessoa} onChange={(e) => grupo(nome, "tipo_pessoa", e.target.value)}><option value="F">Pessoa física</option><option value="J">Pessoa jurídica</option></select></Campo>
-            <Campo rotulo={dados[nome].tipo_pessoa === "F" ? "CPF" : "CNPJ"}><input required inputMode="numeric" maxLength={18} value={dados[nome].documento} onChange={(e) => grupo(nome, "documento", e.target.value)} /></Campo>
-            <Campo rotulo="Nome / razão social"><input required minLength={3} maxLength={120} value={dados[nome].nome} onChange={(e) => grupo(nome, "nome", e.target.value)} /></Campo>
+            <Campo rotulo="Tipo de pessoa"><select value={dados[nome].tipo_pessoa} onChange={(e) => onChange((anterior) => ({ ...anterior, [nome]: { ...anterior[nome], tipo_pessoa: e.target.value, documento: "" } }))}><option value="F">Pessoa física</option><option value="J">Pessoa jurídica</option></select></Campo>
+            <Campo rotulo={dados[nome].tipo_pessoa === "F" ? "CPF" : "CNPJ"}><input required inputMode="numeric" maxLength={dados[nome].tipo_pessoa === "F" ? 14 : 18} placeholder={dados[nome].tipo_pessoa === "F" ? "000.000.000-00" : "00.000.000/0000-00"} pattern={dados[nome].tipo_pessoa === "F" ? "[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}" : "[0-9]{2}\\.[0-9]{3}\\.[0-9]{3}\\/[0-9]{4}-[0-9]{2}"} value={mascara(dados[nome].documento, dados[nome].tipo_pessoa === "F" ? "###.###.###-##" : "##.###.###/####-##")} onChange={(e) => grupo(nome, "documento", digitos(e.target.value, dados[nome].tipo_pessoa === "F" ? 11 : 14))} /></Campo>
+            <Campo rotulo="Nome / razão social"><input placeholder={dados[nome].tipo_pessoa === "F" ? "Nome completo conforme o documento" : "Razão social conforme o documento"} required minLength={3} maxLength={120} value={dados[nome].nome} onChange={(e) => grupo(nome, "nome", e.target.value)} /></Campo>
           </div>
         </section>
       ))}
       <h3>Endereço do comprador</h3>
       <div className="form-grade">
         {[["cep", "CEP"], ["logradouro", "Logradouro"], ["numero", "Número"], ["bairro", "Bairro"], ["complemento", "Complemento"], ["cidade_nome", "Cidade"], ["cidade_ibge", "Código IBGE da cidade (7 dígitos)"]].map(([nome, rotulo]) => (
-          <Campo rotulo={rotulo} key={nome}><input required={!["complemento", "cidade_nome"].includes(nome)} value={dados.endereco_comprador[nome]} pattern={nome === "cidade_ibge" ? "[0-9]{7}" : undefined} maxLength={nome === "cep" ? 9 : nome === "numero" ? 10 : nome === "cidade_ibge" ? 7 : 60} onChange={(e) => grupo("endereco_comprador", nome, e.target.value)} onBlur={nome === "cep" ? (e) => consultarCep(e.target.value) : undefined} /></Campo>
+          <Campo rotulo={rotulo} key={nome}><input required={!["complemento", "cidade_nome"].includes(nome)} placeholder={exemplosEndereco[nome]} inputMode={["cep", "cidade_ibge"].includes(nome) ? "numeric" : undefined} value={nome === "cep" ? mascara(dados.endereco_comprador[nome], "#####-###") : dados.endereco_comprador[nome]} pattern={nome === "cidade_ibge" ? "[0-9]{7}" : nome === "cep" ? "[0-9]{5}-[0-9]{3}" : undefined} maxLength={nome === "cep" ? 9 : nome === "numero" ? 10 : nome === "cidade_ibge" ? 7 : 60} onChange={(e) => grupo("endereco_comprador", nome, nome === "cep" ? digitos(e.target.value, 8) : nome === "cidade_ibge" ? digitos(e.target.value, 7) : e.target.value)} onBlur={nome === "cep" ? (e) => consultarCep(e.target.value) : undefined} /></Campo>
         ))}
       </div>
       {aviso && <p role="status">{aviso}</p>}
       <h3>Veículo e CRV</h3>
       <div className="form-grade">
-        {campo("renavam", "Renavam", "text", { inputMode: "numeric", pattern: "[0-9]{9,11}", maxLength: 11 })}
-        {campo("ano_fabricacao", "Ano de fabricação", "number", { min: 1900, max: new Date().getFullYear() })}
-        {campo("ano_modelo", "Ano do modelo", "number", { min: 1900, max: new Date().getFullYear() + 1 })}
-        {campo("crv_numero", "Número do CRV", "text", { inputMode: "numeric", maxLength: 20 })}
-        {campo("crv_codigo_seguranca", "Código de segurança do CRV", "password", { inputMode: "numeric", autoComplete: "off", minLength: 8, maxLength: 20 })}
-        {campo("crv_via", "Via do CRV", "number", { min: 1, max: 99 })}
+        {campo("renavam", "Renavam", "text", { placeholder: "Ex.: 00123456789", inputMode: "numeric", pattern: "[0-9]{9,11}", maxLength: 11 })}
+        {campo("ano_fabricacao", "Ano de fabricação", "number", { placeholder: "Ex.: 2020", min: 1900, max: new Date().getFullYear() })}
+        {campo("ano_modelo", "Ano do modelo", "number", { placeholder: "Ex.: 2020", min: 1900, max: new Date().getFullYear() + 1 })}
+        {campo("crv_numero", "Número do CRV", "text", { placeholder: "Número impresso no CRV", inputMode: "numeric", maxLength: 20 })}
+        {campo("crv_codigo_seguranca", "Código de segurança do CRV", "password", { placeholder: "Código impresso no CRV", inputMode: "numeric", autoComplete: "off", minLength: 8, maxLength: 20 })}
+        {campo("crv_via", "Via do CRV", "number", { placeholder: "Ex.: 1", min: 1, max: 99 })}
         {campo("crv_data_emissao", "Data de emissão do CRV", "date")}
         <Campo rotulo="UF de emissão"><select required value={dados.crv_uf} onChange={(e) => alterar("crv_uf", e.target.value)}><option value="">Selecione</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></Campo>
       </div>
       <h3>Venda</h3>
       <div className="form-grade">
         {campo("venda_data", "Data da venda", "date")}
-        {campo("venda_valor", "Valor da venda (R$)", "number", { min: 1, step: "0.01" })}
-        <Campo rotulo="Código IBGE da cidade da venda" dica="Deixe vazio para usar a cidade do comprador."><input inputMode="numeric" pattern="[0-9]{7}" maxLength={7} value={dados.venda_cidade_ibge} onChange={(e) => alterar("venda_cidade_ibge", e.target.value)} /></Campo>
+        {campo("venda_valor", "Valor da venda (R$)", "number", { placeholder: "Ex.: 45000,00", min: 1, step: "0.01" })}
+        <Campo rotulo="Código IBGE da cidade da venda" dica="Deixe vazio para usar a cidade do comprador."><input placeholder="Ex.: 2304400" inputMode="numeric" pattern="[0-9]{7}" maxLength={7} value={dados.venda_cidade_ibge} onChange={(e) => alterar("venda_cidade_ibge", digitos(e.target.value, 7))} /></Campo>
       </div>
       <label className="aceite"><input type="checkbox" checked={dados.comprador_solicitante} onChange={(e) => alterar("comprador_solicitante", e.target.checked)} /><span>O comprador é o solicitante da comunicação.</span></label>
       <Campo rotulo="CRV/ATPV-e assinado (DUT)" dica="Até 2 arquivos PDF, JPG ou PNG de até 5 MB. O órgão pode exigir estes anexos."><input type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={anexar} /></Campo>
