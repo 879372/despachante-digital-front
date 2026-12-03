@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, brl, dataHora } from "../api";
 import { Botao, Esqueleto, PlacaMini, Status, Vazio } from "../components/ui";
 
-const FILTROS = [["", "Todos"], ["PROCESSANDO", "Em andamento"], ["SUCESSO", "Concluídos"], ["FALHA", "Com falha"]];
+const FILTROS = [["", "Todos"], ["PROCESSANDO", "Em andamento"], ["SUCESSO", "Concluídos"], ["FALHA", "Com falha"], ["ERRO", "Requer atenção"]];
 
 export default function Pedidos() {
   const [dados, setDados] = useState(null);
@@ -55,7 +55,19 @@ export function TabelaPedidos({ pedidos, mostrarUsuario = false }) {
               {mostrarUsuario && <td>{p.usuario}</td>}
               <td className="esconde-movel suave">{dataHora(p.criado_em)}</td>
               <td><strong>{brl(p.valor_centavos)}</strong></td>
-              <td><Status valor={p.status} texto={p.status_display} /></td>
+              <td><Status valor={p.status} texto={p.status_display} />
+                {mostrarUsuario && p.erros?.length > 0 && (
+                  <details style={{ marginTop: 8, maxWidth: 360 }} onClick={(e) => e.stopPropagation()}>
+                    <summary>Histórico de erros ({p.erros.length})</summary>
+                    {p.erros.map((erro, i) => (
+                      <div key={i} style={{ marginTop: 10, whiteSpace: "normal" }}>
+                        <strong>{dataHora(erro.criado_em)} · {erro.etapa}</strong>
+                        <div>{erro.status_http ? `HTTP ${erro.status_http} · ` : ""}{erro.motivo}</div>
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

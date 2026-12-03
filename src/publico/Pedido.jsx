@@ -28,7 +28,7 @@ export default function PedidoPublico() {
   }).catch(() => setErro(true)), [token]);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
-    if (!p || !["PENDENTE", "PROCESSANDO"].includes(p.status)) return;
+    if (!p || !["PENDENTE", "PROCESSANDO", "ERRO"].includes(p.status)) return;
     const t = setInterval(carregar, 30000);
     return () => clearInterval(t);
   }, [p, carregar]);
@@ -43,7 +43,7 @@ export default function PedidoPublico() {
   if (!p) return <LayoutPublico><section className="cartao" style={{ maxWidth: 720, margin: "24px auto" }}><Esqueleto linhas={4} /></section></LayoutPublico>;
 
   const aberto = ["PENDENTE", "PROCESSANDO"].includes(p.status);
-  const falhou = ["FALHA", "SEM_RESULTADO"].includes(p.status);
+  const falhou = ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status);
   const dados = p.resultado?.dados ?? p.resultado;
   const etapas = [{ n: "Pago", I: Send, feita: true }];
   if (p.assincrono) etapas.push({ n: "Emitindo no órgão", I: Loader2, feita: !aberto, atual: aberto });
@@ -83,7 +83,7 @@ export default function PedidoPublico() {
             {p.reembolsado ? <RotateCcw size={18} /> : null}<span>{p.mensagem}</span>
           </div>
         )}
-        {aberto && <Botao icone={RefreshCw} carregando={verificando} onClick={verificar}>Verificar andamento</Botao>}
+        {(aberto || p.status === "ERRO") && <Botao icone={RefreshCw} carregando={verificando} onClick={verificar}>Verificar andamento</Botao>}
         {p.status === "SUCESSO" && dados && typeof dados === "object" && Object.keys(dados).length > 0 && (
           <details className="mais" open={!p.tem_documento && !p.codigo_seguranca}>
             <summary>Ver todos os dados retornados</summary><Dados valor={dados} />

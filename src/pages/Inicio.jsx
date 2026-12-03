@@ -8,6 +8,7 @@ import { useConfig } from "../config";
 import { iconeServico } from "../servicos";
 
 import ComunicadoVenda, { novoComunicado, validarComunicado } from "../components/ComunicadoVenda";
+import PixPagamento from "../components/PixPagamento";
 
 const PLACA_OK = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
 
@@ -23,6 +24,7 @@ export default function Inicio() {
   const [confirmar, setConfirmar] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [recentes, setRecentes] = useState(null);
+  const [pix, setPix] = useState(null);
 
   useEffect(() => {
     api("/servicos/").then((s) => { setServicos(s); if (s[0]) setServico(s[0].codigo); });
@@ -33,22 +35,42 @@ export default function Inicio() {
   const comunicado = escolhido?.formulario === "COMUNICADO_VENDA";
   const continuar = () => { if (!comunicado || validarComunicado(formularioRef)) setConfirmar(true); };
   const placaValida = PLACA_OK.test(placa);
-  const semSaldo = escolhido && usuario.saldo_centavos < escolhido.preco_centavos;
   const nome = (usuario.first_name || usuario.username).split(" ")[0];
   const cfg = useConfig();
   const preco = escolhido?.preco_centavos || 0;
-  const falta = semSaldo ? Math.max(preco - usuario.saldo_centavos, 100) : 0;
-  const pagarOnline = semSaldo && cfg.checkout_ativo;
+  // Todos os serviços usam o saldo do cliente. Se faltar:
+  // - CRLV e código de segurança: paga a diferença pelo meio do serviço (Pix Buscars ou InfinitePay);
+  // - comunicado de venda (outra API): a diferença é sempre paga pelo checkout.
+  const semSaldo = !!escolhido && usuario.saldo_centavos < preco;
+  // O meio vem de cada serviço (Gestão → Serviços); sem ele, o padrão da Gestão.
+  const pg = escolhido?.pagamento;
+  const pixDireto = pg ? pg.meio === "FONTE" : (!comunicado && cfg.recarga_meio === "FONTE");
+  const pagavel = pg ? pg.ativo : (comunicado ? cfg.checkout_ativo : cfg.recarga_ativa);
+  const minimo = pg ? pg.minimo_centavos : (comunicado ? 100 : (cfg.recarga_minimo_centavos || 100));
+  const falta = semSaldo ? Math.max(preco - usuario.saldo_centavos, minimo) : 0;
+  const pagarOnline = semSaldo && pagavel;
   const temSaldoParcial = usuario.saldo_centavos > 0;
 
   const irParaPagamento = async () => {
     setEnviando(true);
     try {
       const c = await api("/pagamentos/pedido/", { metodo: "POST", corpo: { servico, placa, ...(comunicado ? { dados } : {}) } });
+      if (c.pix_copia_cola) { setConfirmar(false); setEnviando(false); setPix(c); return; }
       window.location.href = c.url;
     } catch (err) {
       toast(err.message, "erro");
       setEnviando(false);
+    }
+  };
+
+  const pixPago = async (c) => {
+    await recarregar();
+    if (c.pedido_id) {
+      toast("Pagamento confirmado! Consulta solicitada.");
+      navegar(`/pedidos/${c.pedido_id}`);
+    } else {
+      toast(c.mensagem || "Pagamento confirmado. O valor entrou no seu saldo.");
+      setPix(null);
     }
   };
 
@@ -120,11 +142,13 @@ export default function Inicio() {
                 {temSaldoParcial && <div><span>Seu saldo</span><strong className="positivo">− {brl(usuario.saldo_centavos)}</strong></div>}
                 <div className="total"><span>{temSaldoParcial ? "Falta pagar" : "A pagar"}</span><strong>{brl(falta)}</strong></div>
               </div>
-              <div className="formas"><span><QrCode size={14} />Pix</span><span><CreditCard size={14} />Cartão em até 12x</span><span><Lock size={14} />Pagamento seguro</span></div>
+              <div className="formas"><span><QrCode size={14} />Pix</span>{!pixDireto && <span><CreditCard size={14} />Cartão em até 12x</span>}<span><Lock size={14} />Pagamento seguro</span></div>
             </div>
-          ) : semSaldo && (
+          ) : semSaldo && (comunicado ? (
+            <div className="aviso alerta"><CreditCard size={18} /><span>O pagamento online está indisponível agora. Tente mais tarde ou fale com a gente pelo chat.</span></div>
+          ) : (
             <div className="aviso alerta"><Wallet size={18} /><span>Seu saldo não cobre este serviço. <Link to="/carteira">Adicionar saldo</Link></span></div>
-          )}
+          ))}
           <Botao variante="primario" className="btn-grande" icone={pagarOnline ? Lock : ArrowRight}
             disabled={!placaValida || !escolhido || (semSaldo && !pagarOnline)} onClick={continuar}>
             {pagarOnline ? `Pagar ${brl(falta)} e solicitar` : "Continuar"}
@@ -155,11 +179,11 @@ export default function Inicio() {
 
       <Modal
         aberto={confirmar && pagarOnline}
-        titulo="Ir para o pagamento"
+        titulo={pixDireto ? "Pagar com Pix" : "Ir para o pagamento"}
         onFechar={() => !enviando && setConfirmar(false)}
         rodape={<>
           <Botao onClick={() => setConfirmar(false)} disabled={enviando}>Voltar</Botao>
-          <Botao variante="primario" icone={Lock} carregando={enviando} onClick={irParaPagamento}>Pagar {brl(falta)}</Botao>
+          <Botao variante="primario" icone={pixDireto ? QrCode : Lock} carregando={enviando} onClick={irParaPagamento}>{pixDireto ? "Gerar Pix de" : "Pagar"} {brl(falta)}</Botao>
         </>}
       >
         {escolhido && (
@@ -172,7 +196,7 @@ export default function Inicio() {
           </div>
         )}
         <div className="aviso info" style={{ marginTop: 16, marginBottom: 0 }}>
-          <Lock size={18} /><span>Você vai para a página de pagamento seguro (Pix ou cartão). Assim que o pagamento for confirmado, <strong>o serviço é solicitado automaticamente</strong>.</span>
+          <Lock size={18} /><span>{pixDireto ? "O QR Code do Pix aparece aqui mesmo." : "Você vai para a página de pagamento seguro (Pix ou cartão)."} Assim que o pagamento for confirmado, <strong>o serviço é solicitado automaticamente</strong>.</span>
         </div>
       </Modal>
 
@@ -197,6 +221,9 @@ export default function Inicio() {
         )}
         <p className="suave" style={{ marginTop: 16 }}>Se não for possível concluir, o valor volta automaticamente para o seu saldo.</p>
       </Modal>
+
+      <PixPagamento cobranca={pix} titulo={escolhido ? `Pix · ${escolhido.nome}` : "Pague com Pix"} onPago={pixPago}
+        onFechar={() => setPix(null)} />
     </>
   );
 }

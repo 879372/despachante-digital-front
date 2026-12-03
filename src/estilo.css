@@ -661,3 +661,23 @@ details.mais summary { cursor: pointer; font-weight: 600; color: var(--texto-2);
 .comunicado-form legend { font-weight: 600; padding: 0 6px; }
 .comunicado-form h3 { margin: 20px 0 12px; }
 .comunicado-form input[type="file"] { width: 100%; font-size: 13px; }
+
+/* ---------- Pix direto (QR na tela) ---------- */
+.pix { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.pix-valor { display: grid; gap: 2px; }
+.pix-valor span { font-size: .8rem; color: var(--texto-2); }
+.pix-valor strong { font-family: var(--font-display); font-size: 1.8rem; }
+.pix-qr { width: 220px; height: 220px; max-width: 100%; border-radius: 12px; border: 1px solid var(--borda); background: #fff; padding: 8px; image-rendering: pixelated; }
+.pix-qr.vazio-qr { display: grid; place-items: center; color: var(--suave); }
+.pix-codigo { display: flex; gap: 8px; width: 100%; }
+.pix-codigo input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: .78rem; }
+.pix-espera { width: 100%; text-align: left; margin-bottom: 0; }
+.pix-fim { padding: 8px 0; }
+.pix-fim .icone-grande { margin-bottom: 0; }
+.meio-recarga { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.meio-recarga button { text-align: left; padding: 12px 14px; border-radius: var(--raio-p); border: 1.5px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; display: grid; gap: 4px; }
+.meio-recarga button strong { display: flex; align-items: center; gap: 6px; font-size: .92rem; }
+.meio-recarga button span { font-size: .8rem; color: var(--texto-2); }
+.meio-recarga button.ativo { border-color: var(--primaria); background: var(--primaria-fundo); }
+.meio-recarga button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 560px) { .meio-recarga { grid-template-columns: 1fr; } }

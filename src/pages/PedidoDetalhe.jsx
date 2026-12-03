@@ -19,7 +19,7 @@ function Dados({ valor }) {
 }
 
 function LinhaTempo({ pedido }) {
-  const falhou = ["FALHA", "SEM_RESULTADO"].includes(pedido.status);
+  const falhou = ["FALHA", "SEM_RESULTADO", "ERRO"].includes(pedido.status);
   const ok = pedido.status === "SUCESSO";
   const etapas = [{ nome: "Solicitado", icone: Send, feita: true }];
   if (pedido.servico_codigo.startsWith("crlv") || pedido.servico_codigo === "comunicado-venda") {
@@ -53,7 +53,7 @@ export default function PedidoDetalhe() {
   const carregar = useCallback(() => api(`/pedidos/${id}/`).then(setPedido).catch((e) => setErro(e.message)), [id]);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
-    if (!pedido || !["PENDENTE", "PROCESSANDO"].includes(pedido.status)) return;
+    if (!pedido || !["PENDENTE", "PROCESSANDO", "ERRO"].includes(pedido.status)) return;
     const t = setInterval(carregar, 30000);
     return () => clearInterval(t);
   }, [pedido, carregar]);
@@ -64,7 +64,7 @@ export default function PedidoDetalhe() {
     try {
       const p = await api(`/pedidos/${id}/atualizar/`, { metodo: "POST" });
       setPedido(p);
-      toast(p.status === "SUCESSO" ? "Documento pronto!" : "Ainda em andamento. Avisaremos aqui quando ficar pronto.", "info");
+      toast(p.status === "SUCESSO" ? "Documento pronto!" : ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status) ? p.mensagem : "Ainda em andamento. Avisaremos aqui quando ficar pronto.", ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status) ? "erro" : "info");
     } catch (e) { toast(e.message, "erro"); }
     setVerificando(false);
   };
@@ -121,7 +121,7 @@ export default function PedidoDetalhe() {
             <div className={`aviso ${aberto ? "info" : pedido.status === "SUCESSO" ? "ok" : "erro"}`}>{pedido.mensagem}</div>
           )}
 
-          {aberto && (
+          {(aberto || pedido.status === "ERRO") && (
             <Botao icone={RefreshCw} carregando={verificando} onClick={verificar}>Verificar andamento agora</Botao>
           )}
 
@@ -139,7 +139,7 @@ export default function PedidoDetalhe() {
             <div><span>Placa</span><strong><PlacaMini placa={pedido.placa} /></strong></div>
             <div><span>Serviço</span><strong>{pedido.servico}</strong></div>
             <div><span>Atualizado</span><strong>{dataHora(pedido.atualizado_em)}</strong></div>
-            <div><span>Protocolo</span><strong className="mono" style={{ fontSize: ".8rem" }}>{pedido.id.slice(0, 8).toUpperCase()}</strong></div>
+            <div><span>Número do pedido</span><strong className="mono" style={{ fontSize: ".8rem" }}>{pedido.id.slice(0, 8).toUpperCase()}</strong></div>
             <div className="total"><span>Valor</span><strong>{brl(pedido.valor_centavos)}</strong></div>
           </div>
           {pedido.estornado && <div className="aviso ok" style={{ marginTop: 18, marginBottom: 0 }}><Check size={18} />Valor devolvido ao seu saldo.</div>}

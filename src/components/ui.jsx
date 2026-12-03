@@ -64,7 +64,7 @@ export function Botao({ variante = "secundario", carregando, icone: Icone, child
 /* ---------- Status ---------- */
 const STATUS = {
   PENDENTE: ["amarelo", Clock], PROCESSANDO: ["azul", Loader2], SUCESSO: ["verde", CheckCircle2],
-  SEM_RESULTADO: ["cinza", Info], FALHA: ["vermelho", XCircle],
+  ERRO: ["vermelho", XCircle], SEM_RESULTADO: ["cinza", Info], FALHA: ["vermelho", XCircle],
   AGUARDANDO: ["amarelo", Clock], APROVADA: ["verde", CheckCircle2], RECUSADA: ["vermelho", XCircle],
 };
 export function Status({ valor, texto }) {

@@ -58,10 +58,12 @@ function Resumo({ irPara }) {
   const fonte = r.saldo_fonte || {};
   const margem = (r.pedidos.receita || 0) - (r.pedidos.custo || 0);
   return (
+    <>
+    <MeioRecarga />
     <div className="indicadores">
       <Indicador destaque icone={Database} titulo="Créditos de consulta"
         valor={fonte.erro ? "Indisponível" : fonte.modo === "POS_PAGO" ? "Pós-pago" : brl(fonte.saldo_centavos)}
-        detalhe={fonte.erro ? "Verifique a chave de integração" : fonte.modo === "POS_PAGO" ? "Cobrança em fatura mensal" : "Recarregue no painel do fornecedor"} />
+        detalhe={fonte.erro ? "Verifique a chave de integração" : fonte.modo === "POS_PAGO" ? "Cobrança em fatura mensal" : "Saldo pré-pago das consultas"} />
       <Indicador icone={CreditCard} cor="verde" titulo="Recebido hoje" valor={brl(r.pagamentos?.hoje)}
         detalhe={`${brl(r.pagamentos?.recebido)} no total · ${r.pagamentos?.total || 0} pagamentos`} onClick={() => irPara("pagamentos")} />
       <Indicador icone={RotateCcw} cor={r.reembolsos_pendentes ? "vermelho" : "verde"} titulo="Reembolsos pendentes" valor={r.reembolsos_pendentes}
@@ -72,10 +74,51 @@ function Resumo({ irPara }) {
       <Indicador icone={TrendingUp} cor="verde" titulo="Margem estimada" valor={brl(margem)} detalhe="Receita menos custo das consultas" />
       <Indicador icone={Wallet} titulo="Saldo dos clientes" valor={brl(r.saldo_clientes_centavos)} detalhe="Recebido e ainda não usado" />
     </div>
+    </>
   );
 }
 
-const STATUS_PG = { PENDENTE: "AGUARDANDO", PAGA: "APROVADA", CANCELADA: "RECUSADA" };
+const MEIOS = {
+  FONTE: [QrCode, "Pix direto nos créditos", "O cliente paga um Pix que cai na sua carteira de consultas. Só Pix."],
+  CHECKOUT: [CreditCard, "Checkout InfinitePay", "O dinheiro cai na sua conta. Pix ou cartão em até 12x."],
+};
+
+function MeioRecarga() {
+  const toast = useToast();
+  const [cfg, setCfg] = useState(null);
+  const [salvando, setSalvando] = useState("");
+  useEffect(() => { api("/admin/config/").then(setCfg).catch(() => setCfg(null)); }, []);
+  if (!cfg) return null;
+  const trocar = async (meio) => {
+    if (meio === cfg.recarga_meio) return;
+    setSalvando(meio);
+    try {
+      setCfg(await api("/admin/config/", { metodo: "PATCH", corpo: { recarga_meio: meio } }));
+      toast("Meio de recarga alterado. Vale para os próximos pagamentos.");
+    } catch (e) { toast(e.message, "erro"); }
+    setSalvando("");
+  };
+  return (
+    <section className="cartao" style={{ marginBottom: 16 }}>
+      <div className="cartao-topo"><h2>Recarga de saldo dos clientes</h2></div>
+      <p className="suave" style={{ margin: 0 }}>Vale para adicionar saldo e é o padrão dos serviços. Em Serviços você pode escolher o Pix de cada um (InfinitePay ou Buscars). No comunicado de venda, o que faltar de saldo é sempre pago pelo checkout.</p>
+      <div className="meio-recarga">
+        {cfg.meios.map((m) => {
+          const [I, nome, texto] = MEIOS[m.valor] || [Wallet, m.nome, ""];
+          return (
+            <button key={m.valor} type="button" className={cfg.recarga_meio === m.valor ? "ativo" : ""}
+              disabled={!!salvando || (!m.disponivel && cfg.recarga_meio !== m.valor)} onClick={() => trocar(m.valor)}>
+              <strong><I size={16} />{nome}{cfg.recarga_meio === m.valor && <Check size={16} />}</strong>
+              <span>{m.disponivel ? texto : "Não configurado no servidor."}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const STATUS_PG = { PENDENTE: "AGUARDANDO", PAGA: "APROVADA", CANCELADA: "RECUSADA", ESTORNADA: "RECUSADA" };
 
 function Pagamentos() {
   const [status, setStatus] = useState("PAGA");
@@ -95,7 +138,7 @@ function Pagamentos() {
           <button key={v} className={`pilula ${status === v ? "ativa" : ""}`} onClick={() => setStatus(v)}>{n}</button>
         ))}
       </div>
-      {!lista ? <Esqueleto linhas={5} /> : lista.length === 0 ? <Vazio icone={CreditCard} titulo="Nenhum pagamento" texto="Os pagamentos feitos pelo checkout aparecem aqui." /> : (
+      {!lista ? <Esqueleto linhas={5} /> : lista.length === 0 ? <Vazio icone={CreditCard} titulo="Nenhum pagamento" texto="Os pagamentos pelo checkout e pelo Pix direto aparecem aqui." /> : (
         <div className="tabela-rolagem">
           <table>
             <thead><tr><th>Data</th><th>Cliente</th><th>Referente a</th><th>Forma</th><th>Valor</th><th>Status</th></tr></thead>
@@ -105,7 +148,7 @@ function Pagamentos() {
                   <td className="suave">{dataHora(p.pago_em || p.criado_em)}</td>
                   <td>{p.usuario}</td>
                   <td>{["PEDIDO", "PUBLICO"].includes(p.tipo) ? `${p.servico} · ${p.placa}` : "Saldo"}</td>
-                  <td>{p.forma === "pix" ? <span className="selo cinza"><QrCode size={13} />Pix</span> : p.forma ? <span className="selo cinza"><CreditCard size={13} />Cartão</span> : "—"}</td>
+                  <td>{p.meio === "FONTE" ? <span className="selo azul"><QrCode size={13} />Pix créditos</span> : p.forma === "pix" ? <span className="selo cinza"><QrCode size={13} />Pix</span> : p.forma ? <span className="selo cinza"><CreditCard size={13} />Cartão</span> : "—"}</td>
                   <td><strong>{brl(p.valor_centavos)}</strong>{p.valor_pago_centavos && p.valor_pago_centavos !== p.valor_centavos && <div className="suave">pago {brl(p.valor_pago_centavos)}</div>}</td>
                   <td><Status valor={STATUS_PG[p.status]} texto={p.status_display} /></td>
                 </tr>
@@ -252,7 +295,7 @@ function PedidosAdmin() {
         </select>
       </div>
       <div className="pilulas">
-        {[["", "Todos"], ["PROCESSANDO", "Em andamento"], ["SUCESSO", "Concluídos"], ["FALHA", "Com falha"], ["REEMBOLSO", "Reembolso pendente"]].map(([v, n]) => (
+        {[["", "Todos"], ["PROCESSANDO", "Em andamento"], ["SUCESSO", "Concluídos"], ["FALHA", "Com falha"], ["ERRO", "Requer atenção"], ["REEMBOLSO", "Reembolso pendente"]].map(([v, n]) => (
           <button key={v} className={`pilula ${filtro === v ? "ativa" : ""}`} onClick={() => { setPagina(1); setFiltro(v); }}>{n}</button>
         ))}
       </div>
@@ -295,6 +338,7 @@ function Servicos() {
       await api(`/admin/servicos/${s.id}/`, { metodo: "PATCH", corpo: {
         nome: s.nome, descricao: s.descricao, preco_centavos: preco, ativo: s.ativo,
         preco_publico_centavos: publico, publico_ativo: s.publico_ativo,
+        ...(s.aceita_pix_buscars ? { meio_pagamento: s.meio_pagamento } : {}),
       } });
       toast(`${s.nome} atualizado.`);
     } catch (e) { toast(e.message, "erro"); }
@@ -328,6 +372,17 @@ function Servicos() {
                 <Campo rotulo="Preço (R$)" dica="Pago no checkout · mín. R$ 1,00"><input inputMode="decimal" value={s.preco_publico_txt} onChange={(e) => mudar(s.id, "preco_publico_txt", e.target.value)} /></Campo>
               </div>
             </div>
+            {s.aceita_pix_buscars ? (
+              <Campo rotulo="Forma de pagamento (Pix)" dica="Quando falta saldo para o despachante pagar este serviço">
+                <select value={s.meio_pagamento} onChange={(e) => mudar(s.id, "meio_pagamento", e.target.value)}>
+                  <option value="">Padrão da Gestão (Resumo)</option>
+                  <option value="CHECKOUT">Pix InfinitePay — cai na sua conta</option>
+                  <option value="FONTE">Pix Buscars — vira crédito de consulta</option>
+                </select>
+              </Campo>
+            ) : (
+              <p className="suave" style={{ margin: "0 0 12px" }}>Forma de pagamento: sempre Pix InfinitePay (checkout).</p>
+            )}
             <Botao variante="primario" className="btn-grande" onClick={() => salvar(s)}>Salvar alterações</Botao>
           </section>
         );
