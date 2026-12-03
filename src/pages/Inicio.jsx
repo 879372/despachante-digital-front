@@ -38,16 +38,18 @@ export default function Inicio() {
   const nome = (usuario.first_name || usuario.username).split(" ")[0];
   const cfg = useConfig();
   const preco = escolhido?.preco_centavos || 0;
-  // O Pix direto precisa creditar a fonte antes de executar cada consulta.
+  // Todos os serviços usam o saldo do cliente. Se faltar:
+  // - CRLV e código de segurança: paga a diferença pelo meio do serviço (Pix Buscars ou InfinitePay);
+  // - comunicado de venda (outra API): a diferença é sempre paga pelo checkout.
+  const semSaldo = !!escolhido && usuario.saldo_centavos < preco;
+  // O meio vem de cada serviço (Gestão → Serviços); sem ele, o padrão da Gestão.
   const pg = escolhido?.pagamento;
   const pixDireto = pg ? pg.meio === "FONTE" : (!comunicado && cfg.recarga_meio === "FONTE");
-  const semSaldo = !!escolhido && usuario.saldo_centavos < preco;
-  const precisaPagamento = !!escolhido && (pixDireto || semSaldo);
   const pagavel = pg ? pg.ativo : (comunicado ? cfg.checkout_ativo : cfg.recarga_ativa);
   const minimo = pg ? pg.minimo_centavos : (comunicado ? 100 : (cfg.recarga_minimo_centavos || 100));
-  const falta = precisaPagamento ? Math.max(pixDireto ? preco : preco - usuario.saldo_centavos, minimo) : 0;
-  const pagarOnline = precisaPagamento && pagavel;
-  const temSaldoParcial = !pixDireto && usuario.saldo_centavos > 0;
+  const falta = semSaldo ? Math.max(preco - usuario.saldo_centavos, minimo) : 0;
+  const pagarOnline = semSaldo && pagavel;
+  const temSaldoParcial = usuario.saldo_centavos > 0;
 
   const irParaPagamento = async () => {
     setEnviando(true);
@@ -126,7 +128,7 @@ export default function Inicio() {
           )}
 
           <div className="passo"><span className="passo-num">2</span>Digite a placa do veículo</div>
-          <PlacaInput valor={placa} onChange={setPlaca} onKeyDown={(e) => e.key === "Enter" && placaValida && escolhido && (!precisaPagamento || pagarOnline) && continuar()} />
+          <PlacaInput valor={placa} onChange={setPlaca} onKeyDown={(e) => e.key === "Enter" && placaValida && escolhido && (!semSaldo || pagarOnline) && continuar()} />
           <p className="suave" style={{ textAlign: "center", margin: "10px 0 22px" }}>
             {placa.length === 7 && !placaValida ? <span style={{ color: "var(--vermelho)" }}>Placa inválida</span> : "Padrão antigo (ABC1234) ou Mercosul (ABC1D23)"}
           </p>
@@ -142,16 +144,16 @@ export default function Inicio() {
               </div>
               <div className="formas"><span><QrCode size={14} />Pix</span>{!pixDireto && <span><CreditCard size={14} />Cartão em até 12x</span>}<span><Lock size={14} />Pagamento seguro</span></div>
             </div>
-          ) : precisaPagamento && ((comunicado || pixDireto) ? (
+          ) : semSaldo && (comunicado ? (
             <div className="aviso alerta"><CreditCard size={18} /><span>O pagamento online está indisponível agora. Tente mais tarde ou fale com a gente pelo chat.</span></div>
           ) : (
             <div className="aviso alerta"><Wallet size={18} /><span>Seu saldo não cobre este serviço. <Link to="/carteira">Adicionar saldo</Link></span></div>
           ))}
           <Botao variante="primario" className="btn-grande" icone={pagarOnline ? Lock : ArrowRight}
-            disabled={!placaValida || !escolhido || (precisaPagamento && !pagarOnline)} onClick={continuar}>
+            disabled={!placaValida || !escolhido || (semSaldo && !pagarOnline)} onClick={continuar}>
             {pagarOnline ? `Pagar ${brl(falta)} e solicitar` : "Continuar"}
           </Botao>
-          {pagarOnline && !pixDireto && <p className="suave" style={{ textAlign: "center", marginTop: 10 }}>ou <Link to="/carteira">adicione saldo</Link> para pagar várias consultas</p>}
+          {pagarOnline && <p className="suave" style={{ textAlign: "center", marginTop: 10 }}>ou <Link to="/carteira">adicione saldo</Link> para pagar várias consultas</p>}
         </section>
 
         <section className="cartao">
