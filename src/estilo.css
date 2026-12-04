@@ -686,3 +686,48 @@ details.mais summary { cursor: pointer; font-weight: 600; color: var(--texto-2);
 .servico-preco small { font-size: .72rem; font-weight: 500; color: var(--texto-2); letter-spacing: 0; }
 .servico-detalhe { margin: -12px 0 28px; }
 .servico-detalhe select { width: 100%; }
+
+/* --- Consultas -------------------------------------------------------------- */
+.consultas-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.consultas-painel { position: sticky; top: 20px; margin-top: 0; }
+.consultas-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
+.consultas-grade.compacta { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-bottom: 24px; }
+.consulta-card {
+  position: relative; display: flex; flex-direction: column; border: 2px solid var(--borda); border-radius: 14px;
+  background: var(--superficie); transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.consulta-card:hover { border-color: color-mix(in srgb, var(--primaria) 45%, var(--borda)); transform: translateY(-2px); box-shadow: var(--sombra-2); }
+.consulta-card.ativo { border-color: var(--primaria); background: var(--primaria-fundo); box-shadow: 0 0 0 4px var(--primaria-fundo); }
+.consulta-card.ativo .servico-icone { background: var(--primaria); color: var(--on-primaria); }
+.consulta-escolher {
+  display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 16px 16px 8px; text-align: left; font: inherit; color: inherit;
+  border: 0; background: none; cursor: pointer; border-radius: 14px 14px 0 0;
+}
+.consulta-escolher strong { font-size: .98rem; padding-right: 22px; }
+.consulta-escolher p { font-size: .83rem; color: var(--texto-2); margin: 0; }
+.consulta-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 26px; }
+.consulta-topo .servico-icone { width: 38px; height: 38px; }
+.consulta-campos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.consulta-campos span { font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: var(--superficie-2); color: var(--texto-2); }
+.consulta-rodape { padding: 8px 16px 14px; align-items: flex-end; }
+.consulta-rodape > div { display: flex; flex-direction: column; gap: 2px; }
+.consulta-rodape .link-botao { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; color: var(--primaria); text-decoration: none; }
+.consulta-rodape .link-botao:hover { text-decoration: underline; }
+.exemplo-tabela { border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; }
+.exemplo-tabela > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 14px; font-size: .86rem; }
+.exemplo-tabela > div:nth-child(odd) { background: var(--superficie-2); }
+.exemplo-tabela span { color: var(--texto-2); }
+.exemplo-tabela strong { text-align: right; font-family: var(--font-mono, ui-monospace, monospace); font-weight: 600; word-break: break-word; }
+.consulta-escolhida { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+.consulta-escolhida div { display: flex; flex-direction: column; }
+.consulta-escolhida span { font-size: .82rem; color: var(--texto-2); }
+@media (max-width: 1100px) {
+  .consultas-layout { grid-template-columns: minmax(0, 1fr); }
+  .consultas-painel { position: static; }
+}
+.servico-preco small.bloco { display: block; margin-bottom: -2px; }
+.servico-prazo .ver-todas { display: inline-flex; align-items: center; gap: 4px; color: var(--primaria); font-size: .8rem; }
+@media (max-width: 640px) {
+  .lista-consultas .pilulas { flex-wrap: nowrap; overflow-x: auto; margin-right: -4px; padding-bottom: 4px; scrollbar-width: none; }
+  .lista-consultas .pilula { flex: none; }
+}

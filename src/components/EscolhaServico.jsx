@@ -1,6 +1,8 @@
-import { CheckCircle2, Clock, FileText, Search, Zap } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, FileText, Search, Zap } from "lucide-react";
+import { useState } from "react";
 import { brl } from "../api";
 import { iconeServico } from "../servicos";
+import ListaConsultas from "./ListaConsultas";
 
 export const UFS = [
   ["AC", "Acre"], ["AL", "Alagoas"], ["AP", "Amapá"], ["AM", "Amazonas"], ["BA", "Bahia"], ["CE", "Ceará"],
@@ -13,7 +15,7 @@ export const UFS = [
 
 const GRUPOS = {
   CRLV: { nome: "CRLV-e", descricao: "Emissão do CRLV digital. Escolha o estado do veículo.", icone: FileText },
-  CONSULTAS: { nome: "Consultas", descricao: "Débitos, restrições, leilão, FIPE e outras consultas pela placa.", icone: Search },
+  CONSULTAS: { nome: "Consultas", descricao: "Débitos, restrições, leilão, roubo e furto, FIPE e outras consultas pela placa.", icone: Search },
 };
 
 /** Monta os cards: serviços de card próprio e um card por grupo (CRLV-e, Consultas), na ordem do primeiro item. */
@@ -37,14 +39,17 @@ function Prazo({ s }) {
 
 export function primeiroServico(servicos) {
   const cards = montarCards(servicos || []);
-  return cards.find((c) => c.servicos.length)?.servicos[0]?.codigo || "";
+  return cards.find((c) => c.servicos.length && c.grupo !== "CONSULTAS")?.servicos[0]?.codigo || "";
 }
 
-export default function EscolhaServico({ servicos, servico, onEscolher }) {
+/** `onAbrirConsultas`: no painel, o card Consultas abre a tela própria; sem ele (site público), a lista abre aqui. */
+export default function EscolhaServico({ servicos, servico, onEscolher, onAbrirConsultas }) {
   const cards = montarCards(servicos);
   const escolhido = servicos.find((s) => s.codigo === servico);
-  const cardAtivo = escolhido ? (escolhido.grupo || escolhido.codigo) : "";
+  const [listaAberta, setListaAberta] = useState(false);
+  const cardAtivo = escolhido ? (escolhido.grupo || escolhido.codigo) : (listaAberta ? "CONSULTAS" : "");
   const grupoAtivo = cards.find((c) => c.chave === cardAtivo && c.grupo);
+  const consultasAbertas = !onAbrirConsultas && cardAtivo === "CONSULTAS";
 
   return (
     <>
@@ -60,7 +65,13 @@ export default function EscolhaServico({ servicos, servico, onEscolher }) {
           return (
             <button type="button" key={c.chave} disabled={vazio}
               className={`servico ${ativo ? "ativo" : ""} ${vazio ? "em-breve" : ""}`}
-              onClick={() => !ativo && onEscolher(c.servicos[0].codigo)}>
+              onClick={() => {
+                if (c.grupo === "CONSULTAS" && onAbrirConsultas) return onAbrirConsultas();
+                if (ativo) return;
+                setListaAberta(c.grupo === "CONSULTAS");
+                // Consultas: abre a lista para o cliente escolher; não pré-seleciona nenhuma.
+                onEscolher(c.grupo === "CONSULTAS" ? "" : c.servicos[0].codigo);
+              }}>
               {ativo && <CheckCircle2 className="servico-check" size={20} />}
               <div className="servico-icone"><Icone size={22} /></div>
               <div>
@@ -68,13 +79,17 @@ export default function EscolhaServico({ servicos, servico, onEscolher }) {
                 <p>{g ? g.descricao : unico.descricao}</p>
               </div>
               <div className="servico-rodape">
-                {vazio ? <span className="selo cinza">Em breve</span> : (
+                {vazio ? <span className="selo cinza">Em breve</span> : c.grupo === "CONSULTAS" && !(ativo && escolhido) ? (
+                  <span className="servico-preco"><small className="bloco">a partir de</small>{brl(menor)}</span>
+                ) : (
                   <span className="servico-preco">
                     {g && !ativo && c.servicos.length > 1 && <small>a partir de </small>}
                     {brl(g && !ativo ? menor : atual.preco_centavos)}
                   </span>
                 )}
-                <span className="servico-prazo"><Prazo s={vazio ? null : atual} /></span>
+                <span className="servico-prazo">
+                  {c.grupo === "CONSULTAS" && !vazio ? <strong className="ver-todas">{c.servicos.length} consultas<ArrowRight size={14} /></strong> : <Prazo s={vazio ? null : atual} />}
+                </span>
               </div>
             </button>
           );
@@ -98,16 +113,9 @@ export default function EscolhaServico({ servicos, servico, onEscolher }) {
         </label>
       )}
 
-      {grupoAtivo?.grupo === "CONSULTAS" && (
-        <label className="campo servico-detalhe">
-          <span className="campo-rotulo">Qual consulta?</span>
-          <select value={escolhido.codigo} onChange={(e) => onEscolher(e.target.value)}>
-            {grupoAtivo.servicos.map((s) => (
-              <option key={s.codigo} value={s.codigo}>{s.nome} · {brl(s.preco_centavos)}</option>
-            ))}
-          </select>
-          {escolhido.descricao && <span className="campo-dica">{escolhido.descricao}</span>}
-        </label>
+      {consultasAbertas && (
+        <ListaConsultas compacto consultas={cards.find((c) => c.grupo === "CONSULTAS").servicos}
+          selecionada={servico} onEscolher={onEscolher} />
       )}
     </>
   );

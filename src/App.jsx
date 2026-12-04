@@ -1,4 +1,4 @@
-import { FileText, Gift, Headphones, Home, LogOut, Moon, Plus, Settings, Sun, Wallet } from "lucide-react";
+import { FileText, Gift, Headphones, Home, LogOut, Moon, Plus, Search, Settings, Sun, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { brl } from "./api";
@@ -12,6 +12,7 @@ import Cadastro from "./pages/Cadastro";
 import Carteira from "./pages/Carteira";
 import EsqueciSenha from "./pages/EsqueciSenha";
 import Indicacoes from "./pages/Indicacoes";
+import Consultas from "./pages/Consultas";
 import Inicio from "./pages/Inicio";
 import Login from "./pages/Login";
 import PagamentoRetorno from "./pages/PagamentoRetorno";
@@ -99,6 +100,7 @@ function AreaLogada({ usuario, sair, tema, alternarTema, local }) {
         <Logo />
         <nav className="menu">
           <NavLink to="/" end><Home size={19} />Início</NavLink>
+          <NavLink to="/consultas"><Search size={19} />Consultas</NavLink>
           <NavLink to="/pedidos"><FileText size={19} />Meus pedidos</NavLink>
           <NavLink to="/carteira"><Wallet size={19} />Carteira</NavLink>
           <NavLink to="/indique"><Gift size={19} />Indique e ganhe</NavLink>
@@ -144,6 +146,7 @@ function AreaLogada({ usuario, sair, tema, alternarTema, local }) {
             <Route path="/pedidos/:id" element={<PedidoDetalhe />} />
             <Route path="/carteira" element={<Carteira />} />
             <Route path="/indique" element={<Indicacoes />} />
+            <Route path="/consultas" element={<Consultas />} />
             <Route path="/pagamento/retorno" element={<PagamentoRetorno />} />
             {usuario.is_staff && <Route path="/admin" element={<Admin />} />}
             {usuario.is_staff && <Route path="/atendimento" element={<Atendimento aoLer={avisarLido} />} />}
