@@ -43,10 +43,10 @@ export function primeiroServico(servicos) {
 }
 
 /** `onAbrirConsultas`: no painel, o card Consultas abre a tela própria; sem ele (site público), a lista abre aqui. */
-export default function EscolhaServico({ servicos, servico, onEscolher, onAbrirConsultas }) {
+export default function EscolhaServico({ servicos, servico, onEscolher, onAbrirConsultas, consultasAbertas: abrirConsultas = false }) {
   const cards = montarCards(servicos);
   const escolhido = servicos.find((s) => s.codigo === servico);
-  const [listaAberta, setListaAberta] = useState(false);
+  const [listaAberta, setListaAberta] = useState(abrirConsultas);
   const cardAtivo = escolhido ? (escolhido.grupo || escolhido.codigo) : (listaAberta ? "CONSULTAS" : "");
   const grupoAtivo = cards.find((c) => c.chave === cardAtivo && c.grupo);
   const consultasAbertas = !onAbrirConsultas && cardAtivo === "CONSULTAS";

@@ -1,6 +1,5 @@
 import {
-  ArrowLeft, ArrowRight, CreditCard, ExternalLink, History, Lock, Mail, QrCode, Search,
-  ShieldCheck,
+  ArrowLeft, ArrowRight, Check, CreditCard, ExternalLink, History, Lock, QrCode, Search, ShieldCheck, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -11,6 +10,9 @@ import { iconeServico } from "../servicos";
 import EscolhaServico, { primeiroServico } from "../components/EscolhaServico";
 import { tokenPorRef } from "./armazenamento";
 import LayoutPublico from "./LayoutPublico";
+import {
+  ChamadaFinal, SecaoCasos, SecaoComoFunciona, SecaoConfianca, SecaoDuvidas, SecaoServicos, tiposDeServico,
+} from "./Apresentacao";
 
 import ComunicadoVenda, { novoComunicado, validarComunicado } from "../components/ComunicadoVenda";
 
@@ -25,6 +27,8 @@ export default function InicioPublico() {
   const [servicos, setServicos] = useState(null);
   const [historico, setHistorico] = useState(null);
   const [servico, setServico] = useState("");
+  // Serviço escolhido nas seções da página antes de digitar a placa ("CONSULTAS" abre a lista).
+  const [preferido, setPreferido] = useState("");
   const [form, setForm] = useState({ nome: "", email: "", telefone: "", aceite: false });
   const [tocado, setTocado] = useState({});
   const [enviando, setEnviando] = useState(false);
@@ -33,10 +37,19 @@ export default function InicioPublico() {
 
   useEffect(() => { api("/publico/servicos/").then((s) => { setServicos(s); setServico(primeiroServico(s)); }).catch(() => setServicos([])); }, []);
 
+  const irParaPlaca = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => document.getElementById("placa-site")?.focus({ preventScroll: true }), 350);
+  };
+  const escolherAntes = (codigo) => { setPreferido(codigo); irParaPlaca(); };
+  const tipoPreferido = servicos && preferido
+    ? tiposDeServico(servicos).find((t) => t.escolher === preferido) : null;
+
   const consultar = async (e) => {
     e?.preventDefault();
     if (!PLACA_OK.test(placa)) return;
     setPlacaConfirmada(placa);
+    if (preferido) setServico(preferido === "CONSULTAS" ? "" : preferido);
     setHistorico(null);
     setTimeout(() => secao.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     try { setHistorico((await api(`/publico/placa/${placa}/`)).consultas); }
@@ -72,44 +85,64 @@ export default function InicioPublico() {
   };
 
   return (
-    <LayoutPublico>
+    <LayoutPublico menu={!placaConfirmada}>
       <section className="hero">
         <div className="hero-texto">
-          <span className="hero-selo"><ShieldCheck size={14} />Sem cadastro · pagamento seguro</span>
-          <h1>Documento do veículo, <span>sem fila.</span></h1>
-          <p>Digite a placa, escolha o serviço e pague com Pix ou cartão. A consulta é feita assim que o pagamento é confirmado.</p>
+          <span className="hero-selo"><ShieldCheck size={14} />Sem cadastro · Pix ou cartão em até 12x</span>
+          <h1>Documentos e consultas do seu veículo, <span>direto pela placa.</span></h1>
+          <p>Emita o CRLV-e, recupere o código de segurança do CRV, comunique a venda ao DETRAN ou consulte débitos, leilão e roubo antes de comprar um usado.</p>
+          <ul className="hero-lista">
+            <li><Check size={16} />Preço na tela antes de pagar</li>
+            <li><Check size={16} />Resultado na hora para consultas e código</li>
+            <li><Check size={16} />Resultado também no seu e-mail</li>
+          </ul>
         </div>
         <form className="hero-busca" onSubmit={consultar}>
-          <PlacaInput valor={placa} onChange={setPlaca} autoFocus />
-          <Botao variante="primario" className="btn-grande" icone={Search} disabled={!PLACA_OK.test(placa)}>Consultar placa</Botao>
-          <small>{placa.length === 7 && !PLACA_OK.test(placa) ? "Placa inválida" : "Padrão antigo (ABC1234) ou Mercosul (ABC1D23)"}</small>
+          <div>
+            <strong className="hero-busca-titulo">Qual é a placa do veículo?</strong>
+            <p className="hero-busca-texto">Com a placa mostramos os serviços disponíveis e os preços. Nada é cobrado agora.</p>
+          </div>
+          {tipoPreferido && (
+            <div className="hero-escolhido">
+              <tipoPreferido.icone size={16} />
+              <span>Serviço: <strong>{tipoPreferido.titulo}</strong></span>
+              <button type="button" aria-label="Limpar serviço escolhido" onClick={() => setPreferido("")}><X size={15} /></button>
+            </div>
+          )}
+          <PlacaInput id="placa-site" valor={placa} onChange={setPlaca} autoFocus />
+          <Botao variante="primario" className="btn-grande" icone={Search} disabled={!PLACA_OK.test(placa)}>
+            {tipoPreferido ? "Continuar" : "Ver serviços para esta placa"}
+          </Botao>
+          <small>{placa.length === 7 && !PLACA_OK.test(placa) ? <span style={{ color: "var(--vermelho)" }}>Placa inválida</span> : "Placa antiga (ABC1234) ou Mercosul (ABC1D23)"}</small>
         </form>
       </section>
 
       {!placaConfirmada && (
-        <section className="como-site">
-          {[[Search, "1. Digite a placa", "Veja também as consultas já feitas para ela."],
-            [CreditCard, "2. Pague com Pix ou cartão", "Checkout seguro, em até 12x no cartão."],
-            [Mail, "3. Receba o resultado", "Na tela e no seu e-mail, com link de acesso."]].map(([I, t, d]) => (
-            <div key={t}><div className="item-icone roxo"><I size={18} /></div><strong>{t}</strong><p>{d}</p></div>
-          ))}
-        </section>
+        <>
+          <SecaoServicos servicos={servicos} onEscolher={escolherAntes} />
+          <SecaoCasos servicos={servicos} onEscolher={escolherAntes} />
+          <SecaoComoFunciona />
+          <SecaoConfianca />
+          <SecaoDuvidas />
+          <ChamadaFinal onComecar={irParaPlaca} />
+        </>
       )}
 
       {placaConfirmada && (
         <div className="site-fluxo" ref={secao}>
           <div className="site-fluxo-topo">
-            <button className="voltar" onClick={() => { setPlacaConfirmada(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}><ArrowLeft size={16} />Outra placa</button>
+            <button className="voltar" onClick={() => { setPlacaConfirmada(""); setPreferido(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}><ArrowLeft size={16} />Outra placa</button>
             <h2>Placa <PlacaMini placa={placaConfirmada} /></h2>
           </div>
 
           <div className="grade-2">
             <section className="cartao">
               <div className="passo"><span className="passo-num">1</span>Escolha o serviço</div>
+              <p className="suave" style={{ margin: "-6px 0 14px" }}>O que você precisa para este veículo? O preço aparece no card e você só paga no final.</p>
               {!servicos ? <Esqueleto linhas={2} /> : servicos.length === 0 ? (
                 <p className="suave">Nenhum serviço disponível no momento.</p>
               ) : (
-                <EscolhaServico servicos={servicos} servico={servico} onEscolher={setServico} />
+                <EscolhaServico servicos={servicos} servico={servico} onEscolher={setServico} consultasAbertas={preferido === "CONSULTAS"} />
               )}
 
               <form onSubmit={pagar} noValidate>
