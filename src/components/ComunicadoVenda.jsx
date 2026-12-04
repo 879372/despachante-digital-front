@@ -43,7 +43,7 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange, p
   const alterar = (campo, valor) => onChange((anterior) => ({ ...anterior, [campo]: valor }));
   const grupo = (nome, campo, valor) => onChange((anterior) => ({ ...anterior, [nome]: { ...anterior[nome], [campo]: valor } }));
   const campo = (nome, rotulo, tipo = "text", extra = {}) => (
-    <Campo rotulo={rotulo} key={nome}><input type={tipo} required value={dados[nome]} onChange={(e) => alterar(nome, extra.inputMode === "numeric" ? digitos(e.target.value, extra.maxLength) : e.target.value)} {...extra} /></Campo>
+    <Campo rotulo={rotulo} key={nome}><input name={nome} type={tipo} required value={dados[nome]} onChange={(e) => alterar(nome, extra.inputMode === "numeric" ? digitos(e.target.value, extra.maxLength) : e.target.value)} {...extra} /></Campo>
   );
   const consultarCep = async (valor, { apenasCompletar = false, leitura } = {}) => {
     const cep = valor.replace(/\D/g, "");
@@ -146,12 +146,12 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange, p
         {campo("crv_numero", "Número do CRV", "text", { placeholder: "12 dígitos", inputMode: "numeric", pattern: "[0-9]{12}", maxLength: 12 })}
         {campo("crv_codigo_seguranca", "Código de segurança do CRV", "password", { placeholder: "Código impresso no CRV", inputMode: "numeric", autoComplete: "off", minLength: 8, maxLength: 20 })}
         {campo("crv_via", "Via do CRV", "number", { placeholder: "Ex.: 1", min: 1, max: 99 })}
-        {campo("crv_data_emissao", "Data de emissão do CRV", "date")}
+        {campo("crv_data_emissao", "Data de emissão do CRV", "date", { max: new Date().toLocaleDateString("en-CA") })}
         <Campo rotulo="UF de emissão"><select required value={dados.crv_uf} onChange={(e) => alterar("crv_uf", e.target.value)}><option value="">Selecione</option>{UFS.map((uf) => <option key={uf}>{uf}</option>)}</select></Campo>
       </div>
       <h3>Venda</h3>
       <div className="form-grade">
-        {campo("venda_data", "Data da compra", "date")}
+        {campo("venda_data", "Data da compra", "date", { max: new Date().toLocaleDateString("en-CA") })}
         {campo("venda_valor", "Valor da venda (R$)", "number", { placeholder: "Ex.: 45000,00", min: 1, step: "0.01" })}
         <Campo rotulo="Código IBGE da cidade da venda" dica="Deixe vazio para usar a cidade do comprador."><input placeholder="Ex.: 2304400" inputMode="numeric" pattern="[0-9]{7}" maxLength={7} value={dados.venda_cidade_ibge} onChange={(e) => alterar("venda_cidade_ibge", digitos(e.target.value, 7))} /></Campo>
       </div>
