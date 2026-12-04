@@ -731,3 +731,7 @@ details.mais summary { cursor: pointer; font-weight: 600; color: var(--texto-2);
   .lista-consultas .pilulas { flex-wrap: nowrap; overflow-x: auto; margin-right: -4px; padding-bottom: 4px; scrollbar-width: none; }
   .lista-consultas .pilula { flex: none; }
 }
+.margem-config { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--borda); }
+.margem-campos { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: start; }
+.margem-campos .btn { margin-top: 24px; }
+@media (max-width: 640px) { .margem-campos { grid-template-columns: 1fr; } .margem-campos .btn { margin-top: 0; } }

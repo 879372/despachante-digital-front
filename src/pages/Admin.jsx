@@ -326,16 +326,66 @@ const prepararServicos = (l) => l.map((s) => ({
   ...s, preco_txt: paraTexto(s.preco_centavos), preco_publico_txt: paraTexto(s.preco_publico_centavos),
 }));
 
-function MargemCanal({ s, texto }) {
+function MargemCanal({ s, texto, onUsarMinimo }) {
   if (!s.controla_custo || s.custo_centavos == null) return null;
   const preco = paraCentavos(texto);
   if (!Number.isFinite(preco)) return null;
   const margem = preco - s.custo_centavos;
-  const cor = preco < s.preco_minimo_centavos ? "vermelho" : margem < s.custo_centavos * 0.3 ? "amarelo" : "verde";
+  const abaixo = preco < s.preco_minimo_centavos;
+  const cor = abaixo ? "vermelho" : margem < s.custo_centavos * 0.3 ? "amarelo" : "verde";
   return (
-    <span className={`selo ${cor}`} title={`Mínimo aceito: ${brl(s.preco_minimo_centavos)}`}>
-      Lucro {brl(margem)}{preco > 0 ? ` · ${Math.round((margem / preco) * 100)}%` : ""}
-    </span>
+    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <span className={`selo ${cor}`} title={`Mínimo aceito: ${brl(s.preco_minimo_centavos)}`}>
+        Lucro {brl(margem)}{preco > 0 ? ` · ${Math.round((margem / preco) * 100)}%` : ""}
+      </span>
+      {abaixo && onUsarMinimo && (
+        <button type="button" className="link-botao" style={{ fontSize: ".8rem" }} onClick={() => onUsarMinimo(paraTexto(s.preco_minimo_centavos))}>
+          Usar {brl(s.preco_minimo_centavos)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ConfigMargem({ onSalvo }) {
+  const toast = useToast();
+  const [cfg, setCfg] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    api("/admin/config/").then((c) => setCfg({
+      fixa_txt: paraTexto(c.margem_fixa_centavos), pct_txt: String(c.margem_percentual).replace(".", ","),
+    }));
+  }, []);
+  if (!cfg) return null;
+  const fixa = paraCentavos(cfg.fixa_txt);
+  const pct = parseFloat(String(cfg.pct_txt).replace(",", ".")) || 0;
+  const exemplo = (custo) => custo + Math.max(Number.isFinite(fixa) ? fixa : 0, Math.ceil((custo * pct) / 100));
+  const salvar = async () => {
+    if (!Number.isFinite(fixa) || fixa < 0 || pct < 0) { toast("Margem inválida.", "erro"); return; }
+    setSalvando(true);
+    try {
+      await api("/admin/config/", { metodo: "PATCH", corpo: { margem_fixa_centavos: fixa, margem_percentual: pct } });
+      toast("Margem atualizada. Os preços mínimos foram recalculados.");
+      await onSalvo();
+    } catch (e) { toast(e.message, "erro"); }
+    setSalvando(false);
+  };
+  return (
+    <div className="margem-config">
+      <div className="margem-campos">
+        <Campo rotulo="Lucro mínimo por consulta (R$)" dica="Valor fixo somado ao custo">
+          <input inputMode="decimal" value={cfg.fixa_txt} onChange={(e) => setCfg({ ...cfg, fixa_txt: e.target.value })} />
+        </Campo>
+        <Campo rotulo="ou % sobre o custo" dica="Vale o maior dos dois">
+          <input inputMode="decimal" value={cfg.pct_txt} onChange={(e) => setCfg({ ...cfg, pct_txt: e.target.value })} />
+        </Campo>
+        <Botao variante="primario" onClick={salvar} carregando={salvando}>Salvar margem</Botao>
+      </div>
+      <p className="suave" style={{ margin: 0 }}>
+        Exemplo: consulta que custa {brl(100)} → mínimo {brl(exemplo(100))} · custa {brl(1000)} → mínimo {brl(exemplo(1000))}.
+        Serviços novos do catálogo já entram com esse preço.
+      </p>
+    </div>
   );
 }
 
@@ -343,9 +393,8 @@ function Servicos() {
   const toast = useToast();
   const [lista, setLista] = useState(null);
   const [sincronizando, setSincronizando] = useState(false);
-  useEffect(() => {
-    api("/admin/servicos/").then((l) => setLista(prepararServicos(l)));
-  }, []);
+  const carregar = () => api("/admin/servicos/").then((l) => setLista(prepararServicos(l)));
+  useEffect(() => { carregar(); }, []);
   const sincronizar = async () => {
     setSincronizando(true);
     try {
@@ -377,6 +426,8 @@ function Servicos() {
   };
   if (!lista) return <section className="cartao"><Esqueleto /></section>;
   const semCusto = lista.some((s) => s.controla_custo && s.custo_centavos == null);
+  const abaixoDoMinimo = lista.filter((s) => s.controla_custo && s.preco_minimo_centavos != null && (
+    (s.ativo && s.preco_centavos < s.preco_minimo_centavos) || (s.publico_ativo && s.preco_publico_centavos < s.preco_minimo_centavos)));
   return (
     <>
     <section className="cartao" style={{ marginTop: 0, marginBottom: 16 }}>
@@ -389,6 +440,13 @@ function Servicos() {
         </div>
         <Botao onClick={sincronizar} carregando={sincronizando} icone={RefreshCw}>Sincronizar catálogo</Botao>
       </div>
+      <ConfigMargem onSalvo={carregar} />
+      {abaixoDoMinimo.length > 0 && (
+        <div className="aviso alerta" style={{ margin: "12px 0 0" }}>
+          <AlertTriangle size={16} />
+          <span>{abaixoDoMinimo.length} serviço(s) ativo(s) abaixo da margem atual: {abaixoDoMinimo.map((s) => s.nome).join(", ")}. Eles continuam à venda (acima do custo), mas só salvam com o preço novo.</span>
+        </div>
+      )}
       {semCusto && (
         <div className="aviso erro" style={{ margin: "12px 0 0" }}>
           <AlertTriangle size={16} />Há serviços sem custo carregado. Sincronize o catálogo para ativar a trava de preço mínimo.
@@ -423,14 +481,14 @@ function Servicos() {
                   <label className="alternar"><input type="checkbox" checked={s.ativo} onChange={(e) => mudar(s.id, "ativo", e.target.checked)} />{s.ativo ? "Ativo" : "Inativo"}</label>
                 </div>
                 <Campo rotulo="Preço (R$)" dica="Debitado da carteira"><input inputMode="decimal" value={s.preco_txt} onChange={(e) => mudar(s.id, "preco_txt", e.target.value)} /></Campo>
-                <MargemCanal s={s} texto={s.preco_txt} />
+                <MargemCanal s={s} texto={s.preco_txt} onUsarMinimo={(v) => mudar(s.id, "preco_txt", v)} />
               </div>
               <div className={`canal ${s.publico_ativo ? "" : "desligado"}`}>
                 <div className="canal-topo"><strong>Site público</strong>
                   <label className="alternar"><input type="checkbox" checked={s.publico_ativo} onChange={(e) => mudar(s.id, "publico_ativo", e.target.checked)} />{s.publico_ativo ? "Ativo" : "Inativo"}</label>
                 </div>
                 <Campo rotulo="Preço (R$)" dica="Pago no checkout · mín. R$ 1,00"><input inputMode="decimal" value={s.preco_publico_txt} onChange={(e) => mudar(s.id, "preco_publico_txt", e.target.value)} /></Campo>
-                <MargemCanal s={s} texto={s.preco_publico_txt} />
+                <MargemCanal s={s} texto={s.preco_publico_txt} onUsarMinimo={(v) => mudar(s.id, "preco_publico_txt", v)} />
               </div>
             </div>
             {s.aceita_pix_buscars ? (
