@@ -142,7 +142,7 @@ export default function InicioPublico() {
                     <input inputMode="tel" autoComplete="tel" value={form.telefone} onChange={(e) => setForm({ ...form, telefone: mascaraTelefone(e.target.value) })} onBlur={() => setTocado({ ...tocado, telefone: true })} placeholder="(84) 99999-1234" />
                   </Campo>
                 </div>
-                {comunicado && <ComunicadoVenda ref={formularioRef} dados={dados} onChange={setDados} />}
+                {comunicado && <ComunicadoVenda placa={placaConfirmada} ref={formularioRef} dados={dados} onChange={setDados} />}
                 <label className="aceite">
                   <input type="checkbox" checked={form.aceite} onChange={(e) => { setForm({ ...form, aceite: e.target.checked }); setTocado({ ...tocado, aceite: true }); }} />
                   <span>Li e aceito os termos de uso e a política de privacidade.</span>

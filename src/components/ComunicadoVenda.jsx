@@ -1,4 +1,5 @@
 import { forwardRef, useRef, useState } from "react";
+import { completarCampos, lerAtpv } from "./atpv";
 import { api } from "../api";
 import { Campo } from "./ui";
 
@@ -30,8 +31,11 @@ export function validarComunicado(ref) {
   return true;
 }
 
-const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange }, ref) {
+const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange, placa, onPlaca }, ref) {
   const [aviso, setAviso] = useState("");
+  const [avisoAtpv, setAvisoAtpv] = useState("");
+  const placaAtual = useRef(placa);
+  placaAtual.current = placa;
   const leituraAtual = useRef(0);
   const alterar = (campo, valor) => onChange((anterior) => ({ ...anterior, [campo]: valor }));
   const grupo = (nome, campo, valor) => onChange((anterior) => ({ ...anterior, [nome]: { ...anterior[nome], [campo]: valor } }));
@@ -54,6 +58,7 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange },
     const input = e.target;
     const arquivos = Array.from(input.files || []);
     alterar("arquivos", []);
+    setAvisoAtpv("");
     if (arquivos.length > 2 || arquivos.some((a) => !["application/pdf", "image/jpeg", "image/png"].includes(a.type) || a.size > 5 * 1024 * 1024 || !a.size)) {
       input.setCustomValidity("Envie até 2 arquivos PDF, JPG ou PNG, com até 5 MB cada e conteúdo não vazio.");
       input.reportValidity(); return;
@@ -67,7 +72,27 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange },
         leitor.readAsDataURL(arquivo);
       })));
       if (leitura !== leituraAtual.current) return;
-      alterar("arquivos", lidos); input.setCustomValidity("");
+      alterar("arquivos", lidos);
+      const documentos = [];
+      for (const arquivo of arquivos.filter(a => a.type === "application/pdf")) {
+        const atpv = await lerAtpv(arquivo).catch(() => null);
+        if (leitura !== leituraAtual.current) return;
+        if (atpv) documentos.push(atpv);
+      }
+      input.setCustomValidity("");
+      if (!arquivos.length) return;
+      if (documentos.length !== 1) {
+        setAvisoAtpv(documentos.length ? "Há dois ATPV-e nos anexos. Confira os dados manualmente." : "Arquivo anexado. Preencha os dados manualmente.");
+        return;
+      }
+      const { placa: placaPdf, ...extraidos } = documentos[0];
+      if (placaAtual.current && placaPdf && placaAtual.current.replace(/[^A-Za-z0-9]/g, "").toUpperCase() !== placaPdf) {
+        setAvisoAtpv("A placa do ATPV-e difere da placa informada. Confira o anexo antes de continuar.");
+        return;
+      }
+      if (!placaAtual.current && placaPdf) onPlaca?.(placaPdf);
+      onChange(anterior => completarCampos(anterior, extraidos));
+      setAvisoAtpv("Dados do ATPV-e importados. Confira os campos e informe a data da compra.");
     } catch {
       if (leitura !== leituraAtual.current) return;
       input.setCustomValidity("Não foi possível ler o arquivo. Selecione novamente."); input.reportValidity();
@@ -77,6 +102,8 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange },
     <fieldset ref={ref} className="comunicado-form">
       <legend>Dados do comunicado de venda</legend>
       <p className="suave">Confira os dados conforme o CRV/ATPV-e antes de confirmar. A conclusão depende do processamento pelo órgão de trânsito.</p>
+      <Campo rotulo="CRV/ATPV-e assinado (DUT)" dica="O PDF digital preenche os campos disponíveis. Até 2 arquivos PDF, JPG ou PNG de até 5 MB. O órgão pode exigir estes anexos."><input type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={anexar} /></Campo>
+      {avisoAtpv && <p role="status">{avisoAtpv}</p>}
       {[['vendedor', 'Vendedor'], ['comprador', 'Comprador']].map(([nome, titulo]) => (
         <section key={nome}>
           <h3>{titulo}</h3>
@@ -89,7 +116,9 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange },
       ))}
       <h3>Endereço do comprador</h3>
       <div className="form-grade">
-        {[["cep", "CEP"], ["logradouro", "Logradouro"], ["numero", "Número"], ["bairro", "Bairro"], ["complemento", "Complemento"], ["cidade_nome", "Cidade"], ["cidade_ibge", "Código IBGE da cidade (7 dígitos)"]].map(([nome, rotulo]) => (
+        <Campo rotulo="CRV/ATPV-e assinado (DUT)" dica="O PDF digital preenche os campos disponíveis. Até 2 arquivos PDF, JPG ou PNG de até 5 MB. O órgão pode exigir estes anexos."><input type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={anexar} /></Campo>
+      {avisoAtpv && <p role="status">{avisoAtpv}</p>}
+      {[["cep", "CEP"], ["logradouro", "Logradouro"], ["numero", "Número"], ["bairro", "Bairro"], ["complemento", "Complemento"], ["cidade_nome", "Cidade"], ["cidade_ibge", "Código IBGE da cidade (7 dígitos)"]].map(([nome, rotulo]) => (
           <Campo rotulo={rotulo} key={nome}><input required={!["complemento", "cidade_nome"].includes(nome)} placeholder={exemplosEndereco[nome]} inputMode={["cep", "cidade_ibge"].includes(nome) ? "numeric" : undefined} value={nome === "cep" ? mascara(dados.endereco_comprador[nome], "#####-###") : dados.endereco_comprador[nome]} pattern={nome === "cidade_ibge" ? "[0-9]{7}" : nome === "cep" ? "[0-9]{5}-[0-9]{3}" : undefined} maxLength={nome === "cep" ? 9 : nome === "numero" ? 10 : nome === "cidade_ibge" ? 7 : 60} onChange={(e) => grupo("endereco_comprador", nome, nome === "cep" ? digitos(e.target.value, 8) : nome === "cidade_ibge" ? digitos(e.target.value, 7) : e.target.value)} onBlur={nome === "cep" ? (e) => consultarCep(e.target.value) : undefined} /></Campo>
         ))}
       </div>
@@ -99,7 +128,7 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange },
         {campo("renavam", "Renavam", "text", { placeholder: "Ex.: 00123456789", inputMode: "numeric", pattern: "[0-9]{9,11}", maxLength: 11 })}
         {campo("ano_fabricacao", "Ano de fabricação", "number", { placeholder: "Ex.: 2020", min: 1900, max: new Date().getFullYear() })}
         {campo("ano_modelo", "Ano do modelo", "number", { placeholder: "Ex.: 2020", min: 1900, max: new Date().getFullYear() + 1 })}
-        {campo("crv_numero", "Número do CRV", "text", { placeholder: "Número impresso no CRV", inputMode: "numeric", maxLength: 20 })}
+        {campo("crv_numero", "Número do CRV", "text", { placeholder: "12 dígitos", inputMode: "numeric", pattern: "[0-9]{12}", maxLength: 12 })}
         {campo("crv_codigo_seguranca", "Código de segurança do CRV", "password", { placeholder: "Código impresso no CRV", inputMode: "numeric", autoComplete: "off", minLength: 8, maxLength: 20 })}
         {campo("crv_via", "Via do CRV", "number", { placeholder: "Ex.: 1", min: 1, max: 99 })}
         {campo("crv_data_emissao", "Data de emissão do CRV", "date")}
@@ -107,12 +136,12 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange },
       </div>
       <h3>Venda</h3>
       <div className="form-grade">
-        {campo("venda_data", "Data da venda", "date")}
+        {campo("venda_data", "Data da compra", "date")}
         {campo("venda_valor", "Valor da venda (R$)", "number", { placeholder: "Ex.: 45000,00", min: 1, step: "0.01" })}
         <Campo rotulo="Código IBGE da cidade da venda" dica="Deixe vazio para usar a cidade do comprador."><input placeholder="Ex.: 2304400" inputMode="numeric" pattern="[0-9]{7}" maxLength={7} value={dados.venda_cidade_ibge} onChange={(e) => alterar("venda_cidade_ibge", digitos(e.target.value, 7))} /></Campo>
       </div>
       <label className="aceite"><input type="checkbox" checked={dados.comprador_solicitante} onChange={(e) => alterar("comprador_solicitante", e.target.checked)} /><span>O comprador é o solicitante da comunicação.</span></label>
-      <Campo rotulo="CRV/ATPV-e assinado (DUT)" dica="Até 2 arquivos PDF, JPG ou PNG de até 5 MB. O órgão pode exigir estes anexos."><input type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={anexar} /></Campo>
+
     </fieldset>
   );
 });

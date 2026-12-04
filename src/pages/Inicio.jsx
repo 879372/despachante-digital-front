@@ -133,7 +133,7 @@ export default function Inicio() {
             {placa.length === 7 && !placaValida ? <span style={{ color: "var(--vermelho)" }}>Placa inválida</span> : "Padrão antigo (ABC1234) ou Mercosul (ABC1D23)"}
           </p>
 
-          {comunicado && <ComunicadoVenda ref={formularioRef} dados={dados} onChange={setDados} />}
+          {comunicado && <ComunicadoVenda placa={placa} onPlaca={setPlaca} ref={formularioRef} dados={dados} onChange={setDados} />}
 
           {pagarOnline ? (
             <div className="caixa-pagar">
