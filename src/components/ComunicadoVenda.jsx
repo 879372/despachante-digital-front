@@ -37,21 +37,34 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange, p
   const placaAtual = useRef(placa);
   placaAtual.current = placa;
   const leituraAtual = useRef(0);
+  const consultaCepAtual = useRef(0);
+  const dadosAtuais = useRef(dados);
+  dadosAtuais.current = dados;
   const alterar = (campo, valor) => onChange((anterior) => ({ ...anterior, [campo]: valor }));
   const grupo = (nome, campo, valor) => onChange((anterior) => ({ ...anterior, [nome]: { ...anterior[nome], [campo]: valor } }));
   const campo = (nome, rotulo, tipo = "text", extra = {}) => (
     <Campo rotulo={rotulo} key={nome}><input type={tipo} required value={dados[nome]} onChange={(e) => alterar(nome, extra.inputMode === "numeric" ? digitos(e.target.value, extra.maxLength) : e.target.value)} {...extra} /></Campo>
   );
-  const consultarCep = async (valor) => {
+  const consultarCep = async (valor, { apenasCompletar = false, leitura } = {}) => {
     const cep = valor.replace(/\D/g, "");
     if (cep.length !== 8) return;
+    const consulta = ++consultaCepAtual.current;
+    const atual = () => consulta === consultaCepAtual.current &&
+      (leitura === undefined || leitura === leituraAtual.current);
     setAviso("");
     try {
       const endereco = await api(`/cep/${cep}/`);
+      if (!atual()) return;
       onChange((anterior) => anterior.endereco_comprador.cep.replace(/\D/g, "") !== cep ? anterior : ({
-        ...anterior, endereco_comprador: { ...anterior.endereco_comprador, ...endereco },
+        ...anterior, endereco_comprador: apenasCompletar
+          ? completarCampos(anterior.endereco_comprador, endereco)
+          : { ...anterior.endereco_comprador, ...endereco },
       }));
-    } catch { setAviso("Não foi possível localizar o CEP. Preencha o endereço e o código IBGE manualmente."); }
+    } catch {
+      if (atual() && dadosAtuais.current.endereco_comprador.cep.replace(/\D/g, "") === cep) {
+        setAviso("Não foi possível localizar o CEP. Preencha o endereço e o código IBGE manualmente.");
+      }
+    }
   };
   const anexar = async (e) => {
     const leitura = ++leituraAtual.current;
@@ -93,6 +106,10 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange, p
       if (!placaAtual.current && placaPdf) onPlaca?.(placaPdf);
       onChange(anterior => completarCampos(anterior, extraidos));
       setAvisoAtpv("Dados do ATPV-e importados. Confira os campos e informe a data da compra.");
+      const cep = dadosAtuais.current.endereco_comprador.cep || extraidos.endereco_comprador?.cep;
+      if (cep && !dadosAtuais.current.endereco_comprador.cidade_ibge) {
+        await consultarCep(cep, { apenasCompletar: true, leitura });
+      }
     } catch {
       if (leitura !== leituraAtual.current) return;
       input.setCustomValidity("Não foi possível ler o arquivo. Selecione novamente."); input.reportValidity();
@@ -116,8 +133,6 @@ const ComunicadoVenda = forwardRef(function ComunicadoVenda({ dados, onChange, p
       ))}
       <h3>Endereço do comprador</h3>
       <div className="form-grade">
-        <Campo rotulo="CRV/ATPV-e assinado (DUT)" dica="O PDF digital preenche os campos disponíveis. Até 2 arquivos PDF, JPG ou PNG de até 5 MB. O órgão pode exigir estes anexos."><input type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={anexar} /></Campo>
-      {avisoAtpv && <p role="status">{avisoAtpv}</p>}
       {[["cep", "CEP"], ["logradouro", "Logradouro"], ["numero", "Número"], ["bairro", "Bairro"], ["complemento", "Complemento"], ["cidade_nome", "Cidade"], ["cidade_ibge", "Código IBGE da cidade (7 dígitos)"]].map(([nome, rotulo]) => (
           <Campo rotulo={rotulo} key={nome}><input required={!["complemento", "cidade_nome"].includes(nome)} placeholder={exemplosEndereco[nome]} inputMode={["cep", "cidade_ibge"].includes(nome) ? "numeric" : undefined} value={nome === "cep" ? mascara(dados.endereco_comprador[nome], "#####-###") : dados.endereco_comprador[nome]} pattern={nome === "cidade_ibge" ? "[0-9]{7}" : nome === "cep" ? "[0-9]{5}-[0-9]{3}" : undefined} maxLength={nome === "cep" ? 9 : nome === "numero" ? 10 : nome === "cidade_ibge" ? 7 : 60} onChange={(e) => grupo("endereco_comprador", nome, nome === "cep" ? digitos(e.target.value, 8) : nome === "cidade_ibge" ? digitos(e.target.value, 7) : e.target.value)} onBlur={nome === "cep" ? (e) => consultarCep(e.target.value) : undefined} /></Campo>
         ))}
