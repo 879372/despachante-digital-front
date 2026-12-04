@@ -74,7 +74,7 @@ export default function Login() {
         </div>
         {erro && <div className="aviso erro"><ShieldCheck size={18} />{erro}</div>}
         <Botao variante="primario" className="btn-grande" carregando={enviando} disabled={!form.username || !form.password}>Entrar</Botao>
-        <p className="rodape-form">Ainda não tem conta? <Link to="/cadastro">Criar conta grátis</Link></p>
+        <p className="rodape-form">Ainda não tem acesso? Fale com a nossa equipe para criar a sua conta.</p>
         <p className="rodape-form" style={{ marginTop: 8 }}><Link to="/">← Voltar ao site de consultas</Link></p>
       </form>
     </LayoutPublico>

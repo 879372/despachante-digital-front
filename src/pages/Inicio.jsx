@@ -48,7 +48,7 @@ export default function Inicio() {
 
       <Link to="/indique" className="banner-indique">
         <div className="item-icone"><Gift size={18} /></div>
-        <div><strong>Indique e ganhe {brl(cfg.bonus_indicacao_centavos)}</strong><br /><span>Seu código: <b className="mono">{usuario.codigo_indicacao}</b>. Quem se cadastrar com ele também ganha.</span></div>
+        <div><strong>Indique e ganhe {brl(cfg.bonus_indicacao_centavos)}</strong><br /><span>Seu código: <b className="mono">{usuario.codigo_indicacao}</b>. Indique um colega: quem tiver o acesso criado com ele também ganha.</span></div>
         <ArrowRight size={18} />
       </Link>
 

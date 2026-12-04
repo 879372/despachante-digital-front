@@ -1,6 +1,6 @@
 import { FileText, Gift, Headphones, Home, LogOut, Moon, Plus, Search, Settings, Sun, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { brl } from "./api";
 import { useAuth } from "./auth";
 import { ChatProvider, useChat } from "./chat/ChatWidget";
@@ -8,7 +8,7 @@ import { useNaoLidas } from "./chat/hooks";
 import { MARCA, partesNome } from "./config";
 import Admin from "./pages/Admin";
 import Atendimento from "./pages/Atendimento";
-import Cadastro from "./pages/Cadastro";
+import PrimeiroAcesso from "./pages/PrimeiroAcesso";
 import Carteira from "./pages/Carteira";
 import EsqueciSenha from "./pages/EsqueciSenha";
 import Indicacoes from "./pages/Indicacoes";
@@ -63,14 +63,15 @@ export default function App() {
       <Routes>
         <Route path="/" element={<InicioPublico />} />
         <Route path="/entrar" element={<Login />} />
-        <Route path="/cadastro" element={<Cadastro />} />
-        <Route path="/convite/:codigo" element={<Convite />} />
         <Route path="/esqueci-senha" element={<EsqueciSenha />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />
         <Route path="*" element={<Navigate to="/entrar" replace />} />
       </Routes>
     );
   }
+
+  // Conta criada pela Gestão: nada além de criar a senha e completar o cadastro.
+  if (usuario.primeiro_acesso) return <PrimeiroAcesso />;
 
   return (
     <ChatProvider ativo={!usuario.is_staff}>
@@ -166,7 +167,3 @@ function AreaLogada({ usuario, sair, tema, alternarTema, local }) {
   );
 }
 
-function Convite() {
-  const { codigo } = useParams();
-  return <Navigate to={`/cadastro?indicacao=${encodeURIComponent(codigo || "")}`} replace />;
-}

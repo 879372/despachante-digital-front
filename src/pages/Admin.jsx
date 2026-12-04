@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, BarChart3, Check, CircleDollarSign, Clock, CreditCard, Database, FileText, Package, QrCode, RotateCcw, Search, ShieldOff,
+  AlertTriangle, BarChart3, Check, CircleDollarSign, Clock, Copy, CreditCard, Database, FileText, KeyRound, Package, QrCode, RotateCcw, Search, ShieldOff,
   RefreshCw, TrendingUp, UserPlus, Users, Wallet,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -161,7 +161,33 @@ function Pagamentos() {
   );
 }
 
-const NOVO = { username: "", first_name: "", documento: "", telefone: "", email: "", password: "" };
+const NOVO = { email: "", nome: "", codigo_indicacao: "" };
+
+/** Senha temporária gerada pelo sistema: aparece uma vez só, para o gestor repassar se o e-mail não chegar. */
+function SenhaGerada({ acesso, onFechar }) {
+  const toast = useToast();
+  if (!acesso) return null;
+  const texto = `Acesso: ${window.location.origin}/entrar\nE-mail: ${acesso.email}\nSenha temporária: ${acesso.senha}`;
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(texto); toast("Dados de acesso copiados."); } catch { toast("Não foi possível copiar.", "erro"); }
+  };
+  return (
+    <Modal aberto titulo="Acesso pronto" onFechar={onFechar}
+      rodape={<><Botao icone={Copy} onClick={copiar}>Copiar dados</Botao><Botao variante="primario" onClick={onFechar}>Concluir</Botao></>}>
+      <div className="resumo-linhas">
+        <div><span>E-mail</span><strong>{acesso.email}</strong></div>
+        <div className="total"><span>Senha temporária</span><strong className="mono" style={{ letterSpacing: 1 }}>{acesso.senha}</strong></div>
+      </div>
+      <div className={`aviso ${acesso.enviado ? "ok" : "alerta"}`} style={{ marginTop: 16, marginBottom: 0 }}>
+        <KeyRound size={18} />
+        <span>{acesso.enviado
+          ? "Enviamos esses dados por e-mail. No primeiro login a pessoa cria a própria senha e completa o cadastro."
+          : "Não foi possível enviar o e-mail. Copie os dados e envie para a pessoa. No primeiro login ela cria a própria senha."}
+        <br />Esta senha não aparece de novo.</span>
+      </div>
+    </Modal>
+  );
+}
 
 function Clientes() {
   const toast = useToast();
@@ -175,11 +201,23 @@ function Clientes() {
   const carregar = useCallback(() => api(`/admin/usuarios/?page=${pagina}&busca=${encodeURIComponent(busca)}`).then(setDados), [pagina, busca]);
   useEffect(() => { const t = setTimeout(carregar, busca ? 250 : 0); return () => clearTimeout(t); }, [carregar, busca]);
 
+  const [acesso, setAcesso] = useState(null);
   const criar = async () => {
     setSalvando(true);
-    try { await api("/admin/usuarios/", { metodo: "POST", corpo: novo }); toast("Cliente criado."); setNovo(null); carregar(); }
-    catch (e) { toast(e.message, "erro"); }
+    try {
+      const r = await api("/admin/usuarios/", { metodo: "POST", corpo: novo });
+      setNovo(null); carregar();
+      setAcesso({ email: r.email, senha: r.senha_temporaria, enviado: r.email_enviado });
+    } catch (e) { toast(e.message, "erro"); }
     setSalvando(false);
+  };
+  const novaSenha = async (u) => {
+    if (!window.confirm(`Gerar uma nova senha temporária para ${u.email || u.username}? A senha atual deixa de funcionar.`)) return;
+    try {
+      const r = await api(`/admin/usuarios/${u.id}/nova-senha/`, { metodo: "POST" });
+      carregar();
+      setAcesso({ email: u.email || u.username, senha: r.senha_temporaria, enviado: r.email_enviado });
+    } catch (e) { toast(e.message, "erro"); }
   };
 
   const ajustar = async () => {
@@ -214,7 +252,7 @@ function Clientes() {
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                       <div className="avatar">{(u.first_name || u.username).slice(0, 2).toUpperCase()}</div>
-                      <div><strong>{u.first_name || u.username}</strong><div className="suave">{u.username}{u.is_staff && " · gestão"}</div></div>
+                      <div><strong>{u.first_name || u.username}</strong><div className="suave">{u.username}{u.is_staff && " · gestão"}{u.primeiro_acesso && " · aguardando primeiro acesso"}</div></div>
                     </div>
                   </td>
                   <td className="esconde-movel">{u.documento || "—"}</td>
@@ -223,6 +261,7 @@ function Clientes() {
                   <td>
                     <div className="acoes">
                       <Botao icone={Wallet} onClick={() => setAjuste({ usuario: u, tipo: "credito", valor: "", descricao: "" })}><span className="esconde-movel">Saldo</span></Botao>
+                      <Botao variante="fantasma" icone={KeyRound} onClick={() => novaSenha(u)} title="Gerar nova senha" />
                       <Botao variante="fantasma" icone={u.is_active ? ShieldOff : Check} onClick={() => alternar(u)} title={u.is_active ? "Bloquear" : "Reativar"} />
                     </div>
                   </td>
@@ -234,19 +273,20 @@ function Clientes() {
       )}
       {dados && <Paginacao total={dados.count} pagina={pagina} setPagina={setPagina} />}
 
-      <Modal aberto={!!novo} titulo="Novo cliente" largura={520} onFechar={() => setNovo(null)}
-        rodape={<><Botao onClick={() => setNovo(null)}>Cancelar</Botao><Botao variante="primario" carregando={salvando} disabled={!novo?.username || !novo?.password} onClick={criar}>Criar cliente</Botao></>}>
+      <Modal aberto={!!novo} titulo="Novo cliente" largura={480} onFechar={() => setNovo(null)}
+        rodape={<><Botao onClick={() => setNovo(null)}>Cancelar</Botao><Botao variante="primario" carregando={salvando} disabled={!/^\S+@\S+\.\S+$/.test(novo?.email || "")} onClick={criar}>Criar acesso</Botao></>}>
         {novo && (
-          <div className="form-grade">
-            <div className="inteiro"><Campo rotulo="Nome completo / razão social"><input value={novo.first_name} onChange={(e) => setNovo({ ...novo, first_name: e.target.value })} /></Campo></div>
-            <Campo rotulo="CPF/CNPJ"><input value={novo.documento} onChange={(e) => setNovo({ ...novo, documento: e.target.value })} /></Campo>
-            <Campo rotulo="Telefone"><input value={novo.telefone} onChange={(e) => setNovo({ ...novo, telefone: e.target.value })} /></Campo>
-            <div className="inteiro"><Campo rotulo="E-mail"><input type="email" value={novo.email} onChange={(e) => setNovo({ ...novo, email: e.target.value })} /></Campo></div>
-            <Campo rotulo="Usuário de acesso"><input value={novo.username} onChange={(e) => setNovo({ ...novo, username: e.target.value.trim() })} /></Campo>
-            <Campo rotulo="Senha inicial" dica="Mínimo de 6 caracteres"><input type="password" value={novo.password} onChange={(e) => setNovo({ ...novo, password: e.target.value })} /></Campo>
-          </div>
+          <>
+            <p className="suave" style={{ marginTop: 0 }}>O sistema gera uma senha aleatória e envia por e-mail. No primeiro login a pessoa cria a própria senha e completa o cadastro (nome, CPF/CNPJ e telefone).</p>
+            <Campo rotulo="E-mail"><input type="email" autoFocus value={novo.email} onChange={(e) => setNovo({ ...novo, email: e.target.value.trim() })} placeholder="cliente@email.com" /></Campo>
+            <Campo rotulo="Nome (opcional)" dica="A pessoa pode corrigir no primeiro acesso"><input value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} /></Campo>
+            <Campo rotulo="Indicado por (código, opcional)" dica="Código de indicação de quem trouxe este cliente: os dois ganham o bônus">
+              <input className="mono" value={novo.codigo_indicacao} onChange={(e) => setNovo({ ...novo, codigo_indicacao: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} placeholder="Ex.: MARIA1234" />
+            </Campo>
+          </>
         )}
       </Modal>
+      <SenhaGerada acesso={acesso} onFechar={() => setAcesso(null)} />
 
       <Modal aberto={!!ajuste} titulo={`Ajustar saldo · ${ajuste?.usuario.first_name || ajuste?.usuario.username || ""}`} onFechar={() => setAjuste(null)}
         rodape={<><Botao onClick={() => setAjuste(null)}>Cancelar</Botao><Botao variante="primario" carregando={salvando} disabled={!(paraCentavos(ajuste?.valor || 0) > 0)} onClick={ajustar}>Confirmar ajuste</Botao></>}>
@@ -365,7 +405,10 @@ function ConfigMargem({ onSalvo }) {
     setSalvando(true);
     try {
       await api("/admin/config/", { metodo: "PATCH", corpo: { margem_fixa_centavos: fixa, margem_percentual: pct } });
-      toast("Margem atualizada. Os preços mínimos foram recalculados.");
+      const r = await api("/admin/servicos/aplicar-margem/", { metodo: "POST" });
+      toast(r.alterados.length
+        ? `Margem atualizada. ${r.alterados.length} preço(s) subiram para o novo mínimo.`
+        : "Margem atualizada. Todos os preços já estavam acima do mínimo.");
       await onSalvo();
     } catch (e) { toast(e.message, "erro"); }
     setSalvando(false);
@@ -383,7 +426,7 @@ function ConfigMargem({ onSalvo }) {
       </div>
       <p className="suave" style={{ margin: 0 }}>
         Exemplo: consulta que custa {brl(100)} → mínimo {brl(exemplo(100))} · custa {brl(1000)} → mínimo {brl(exemplo(1000))}.
-        Serviços novos do catálogo já entram com esse preço.
+        Ao salvar, preços abaixo do mínimo sobem para ele (os acima ficam como estão). Serviços novos já entram com esse preço.
       </p>
     </div>
   );
@@ -406,6 +449,16 @@ function Servicos() {
       toast(`Catálogo sincronizado: ${partes.join(" · ")}.`, r.abaixo_do_custo.length ? "erro" : undefined);
     } catch (e) { toast(e.message, "erro"); }
     setSincronizando(false);
+  };
+  const [aplicando, setAplicando] = useState(false);
+  const aplicarMargem = async () => {
+    setAplicando(true);
+    try {
+      const r = await api("/admin/servicos/aplicar-margem/", { metodo: "POST" });
+      setLista(prepararServicos(r.servicos));
+      toast(`${r.alterados.length} preço(s) ajustado(s) para custo + margem.`);
+    } catch (e) { toast(e.message, "erro"); }
+    setAplicando(false);
   };
   const mudar = (id, campo, valor) => setLista(lista.map((s) => (s.id === id ? { ...s, [campo]: valor } : s)));
   const salvar = async (s) => {
@@ -442,9 +495,10 @@ function Servicos() {
       </div>
       <ConfigMargem onSalvo={carregar} />
       {abaixoDoMinimo.length > 0 && (
-        <div className="aviso alerta" style={{ margin: "12px 0 0" }}>
+        <div className="aviso alerta" style={{ margin: "12px 0 0", alignItems: "center", flexWrap: "wrap" }}>
           <AlertTriangle size={16} />
-          <span>{abaixoDoMinimo.length} serviço(s) ativo(s) abaixo da margem atual: {abaixoDoMinimo.map((s) => s.nome).join(", ")}. Eles continuam à venda (acima do custo), mas só salvam com o preço novo.</span>
+          <span style={{ flex: 1 }}>{abaixoDoMinimo.length} serviço(s) ativo(s) abaixo da margem atual: {abaixoDoMinimo.map((s) => s.nome).join(", ")}.</span>
+          <Botao onClick={aplicarMargem} carregando={aplicando}>Subir para o mínimo</Botao>
         </div>
       )}
       {semCusto && (
