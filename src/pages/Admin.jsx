@@ -1,6 +1,6 @@
 import {
-  BarChart3, Check, CircleDollarSign, Clock, CreditCard, Database, FileText, Package, QrCode, RotateCcw, Search, ShieldOff,
-  TrendingUp, UserPlus, Users, Wallet,
+  AlertTriangle, BarChart3, Check, CircleDollarSign, Clock, CreditCard, Database, FileText, Package, QrCode, RotateCcw, Search, ShieldOff,
+  RefreshCw, TrendingUp, UserPlus, Users, Wallet,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, brl, dataHora } from "../api";
@@ -295,7 +295,7 @@ function PedidosAdmin() {
         </select>
       </div>
       <div className="pilulas">
-        {[["", "Todos"], ["PROCESSANDO", "Em andamento"], ["SUCESSO", "Concluídos"], ["FALHA", "Com falha"], ["ERRO", "Requer atenção"], ["REEMBOLSO", "Reembolso pendente"]].map(([v, n]) => (
+        {[["", "Todos"], ["PROCESSANDO", "Em andamento"], ["SUCESSO", "Concluídos"], ["FALHA", "Com falha"], ["ERRO", "Requer atenção"], ["CANCELANDO", "Cancelamento em verificação"], ["CANCELADO", "Cancelados"], ["REEMBOLSO", "Reembolso pendente"]].map(([v, n]) => (
           <button key={v} className={`pilula ${filtro === v ? "ativa" : ""}`} onClick={() => { setPagina(1); setFiltro(v); }}>{n}</button>
         ))}
       </div>
@@ -322,18 +322,50 @@ function PedidosAdmin() {
   );
 }
 
+const prepararServicos = (l) => l.map((s) => ({
+  ...s, preco_txt: paraTexto(s.preco_centavos), preco_publico_txt: paraTexto(s.preco_publico_centavos),
+}));
+
+function MargemCanal({ s, texto }) {
+  if (!s.controla_custo || s.custo_centavos == null) return null;
+  const preco = paraCentavos(texto);
+  if (!Number.isFinite(preco)) return null;
+  const margem = preco - s.custo_centavos;
+  const cor = preco < s.preco_minimo_centavos ? "vermelho" : margem < s.custo_centavos * 0.3 ? "amarelo" : "verde";
+  return (
+    <span className={`selo ${cor}`} title={`Mínimo aceito: ${brl(s.preco_minimo_centavos)}`}>
+      Lucro {brl(margem)}{preco > 0 ? ` · ${Math.round((margem / preco) * 100)}%` : ""}
+    </span>
+  );
+}
+
 function Servicos() {
   const toast = useToast();
   const [lista, setLista] = useState(null);
+  const [sincronizando, setSincronizando] = useState(false);
   useEffect(() => {
-    api("/admin/servicos/").then((l) => setLista(l.map((s) => ({
-      ...s, preco_txt: paraTexto(s.preco_centavos), preco_publico_txt: paraTexto(s.preco_publico_centavos),
-    }))));
+    api("/admin/servicos/").then((l) => setLista(prepararServicos(l)));
   }, []);
+  const sincronizar = async () => {
+    setSincronizando(true);
+    try {
+      const r = await api("/admin/servicos/sincronizar/", { metodo: "POST" });
+      setLista(prepararServicos(r.servicos));
+      const partes = [`${r.atualizados} custo(s) atualizado(s)`];
+      if (r.criados.length) partes.push(`${r.criados.length} serviço(s) novo(s), inativos para revisão`);
+      if (r.abaixo_do_custo.length) partes.push(`abaixo do custo: ${r.abaixo_do_custo.join(", ")}`);
+      toast(`Catálogo sincronizado: ${partes.join(" · ")}.`, r.abaixo_do_custo.length ? "erro" : undefined);
+    } catch (e) { toast(e.message, "erro"); }
+    setSincronizando(false);
+  };
   const mudar = (id, campo, valor) => setLista(lista.map((s) => (s.id === id ? { ...s, [campo]: valor } : s)));
   const salvar = async (s) => {
     const preco = paraCentavos(s.preco_txt), publico = paraCentavos(s.preco_publico_txt);
     if (!Number.isFinite(preco) || preco < 0 || !Number.isFinite(publico) || publico < 0) { toast("Preço inválido.", "erro"); return; }
+    const minimo = s.controla_custo ? s.preco_minimo_centavos : null;
+    if (minimo != null && ((s.ativo && preco < minimo) || (s.publico_ativo && publico < minimo))) {
+      toast(`Preço abaixo do mínimo de ${brl(minimo)} (custo ${brl(s.custo_centavos)} + margem).`, "erro"); return;
+    }
     try {
       await api(`/admin/servicos/${s.id}/`, { metodo: "PATCH", corpo: {
         nome: s.nome, descricao: s.descricao, preco_centavos: preco, ativo: s.ativo,
@@ -344,7 +376,25 @@ function Servicos() {
     } catch (e) { toast(e.message, "erro"); }
   };
   if (!lista) return <section className="cartao"><Esqueleto /></section>;
+  const semCusto = lista.some((s) => s.controla_custo && s.custo_centavos == null);
   return (
+    <>
+    <section className="cartao" style={{ marginTop: 0, marginBottom: 16 }}>
+      <div className="cartao-topo" style={{ marginBottom: 0 }}>
+        <div>
+          <h3>Custos das consultas</h3>
+          <span className="suave">
+            O custo vem do catálogo da fonte. Preço abaixo de custo + margem mínima não é aceito, e o serviço sai do ar se o custo subir acima do preço.
+          </span>
+        </div>
+        <Botao onClick={sincronizar} carregando={sincronizando} icone={RefreshCw}>Sincronizar catálogo</Botao>
+      </div>
+      {semCusto && (
+        <div className="aviso erro" style={{ margin: "12px 0 0" }}>
+          <AlertTriangle size={16} />Há serviços sem custo carregado. Sincronize o catálogo para ativar a trava de preço mínimo.
+        </div>
+      )}
+    </section>
     <div className="indicadores" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
       {lista.map((s) => {
         const I = iconeServico(s.codigo);
@@ -356,6 +406,15 @@ function Servicos() {
                 <div><h3>{s.nome}</h3><span className="suave">{s.assincrono ? "Emissão em 1 a 3 dias úteis" : "Resposta imediata"}</span></div>
               </div>
             </div>
+            {s.controla_custo && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                {s.custo_centavos != null
+                  ? <span className="selo cinza" title={`Atualizado em ${dataHora(s.custo_atualizado_em)}`}>Custo {brl(s.custo_centavos)} · mínimo {brl(s.preco_minimo_centavos)}</span>
+                  : <span className="selo amarelo">Custo não sincronizado</span>}
+                {!s.no_catalogo && <span className="selo vermelho">Saiu do catálogo · bloqueado</span>}
+                {!s.aceita_placa && <span className="selo amarelo">Pede outro dado além da placa</span>}
+              </div>
+            )}
             <Campo rotulo="Nome exibido"><input value={s.nome} onChange={(e) => mudar(s.id, "nome", e.target.value)} /></Campo>
             <Campo rotulo="Descrição"><input value={s.descricao} onChange={(e) => mudar(s.id, "descricao", e.target.value)} /></Campo>
             <div className="precos-canal">
@@ -364,12 +423,14 @@ function Servicos() {
                   <label className="alternar"><input type="checkbox" checked={s.ativo} onChange={(e) => mudar(s.id, "ativo", e.target.checked)} />{s.ativo ? "Ativo" : "Inativo"}</label>
                 </div>
                 <Campo rotulo="Preço (R$)" dica="Debitado da carteira"><input inputMode="decimal" value={s.preco_txt} onChange={(e) => mudar(s.id, "preco_txt", e.target.value)} /></Campo>
+                <MargemCanal s={s} texto={s.preco_txt} />
               </div>
               <div className={`canal ${s.publico_ativo ? "" : "desligado"}`}>
                 <div className="canal-topo"><strong>Site público</strong>
                   <label className="alternar"><input type="checkbox" checked={s.publico_ativo} onChange={(e) => mudar(s.id, "publico_ativo", e.target.checked)} />{s.publico_ativo ? "Ativo" : "Inativo"}</label>
                 </div>
                 <Campo rotulo="Preço (R$)" dica="Pago no checkout · mín. R$ 1,00"><input inputMode="decimal" value={s.preco_publico_txt} onChange={(e) => mudar(s.id, "preco_publico_txt", e.target.value)} /></Campo>
+                <MargemCanal s={s} texto={s.preco_publico_txt} />
               </div>
             </div>
             {s.aceita_pix_buscars ? (
@@ -388,5 +449,6 @@ function Servicos() {
         );
       })}
     </div>
+    </>
   );
 }

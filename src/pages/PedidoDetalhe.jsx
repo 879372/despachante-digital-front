@@ -1,10 +1,10 @@
-import { ArrowLeft, Check, Download, FileText, Loader2, MessageCircle, RefreshCw, Send, X } from "lucide-react";
+import { ArrowLeft, Check, Download, FileText, Loader2, MessageCircle, RefreshCw, RotateCcw, Send, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, baixar, brl, dataHora } from "../api";
 import { useAuth } from "../auth";
 import { useChat } from "../chat/ChatWidget";
-import { Botao, Esqueleto, PlacaMini, Status, useToast } from "../components/ui";
+import { Botao, Esqueleto, Modal, PlacaMini, Status, useToast } from "../components/ui";
 
 const rotulo = (k) => String(k).replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
 
@@ -21,11 +21,13 @@ function Dados({ valor }) {
 function LinhaTempo({ pedido }) {
   const falhou = ["FALHA", "SEM_RESULTADO", "ERRO"].includes(pedido.status);
   const ok = pedido.status === "SUCESSO";
+  const cancelado = pedido.status === "CANCELADO";
+  const cancelamento = cancelado || pedido.status === "CANCELANDO";
   const etapas = [{ nome: "Solicitado", icone: Send, feita: true }];
   if (pedido.servico_codigo.startsWith("crlv") || pedido.servico_codigo === "comunicado-venda") {
-    etapas.push({ nome: pedido.servico_codigo === "comunicado-venda" ? "Comunicando ao órgão" : "Emitindo no órgão", icone: Loader2, feita: ok || falhou, atual: !ok && !falhou });
+    etapas.push({ nome: cancelamento ? "Cancelamento" : pedido.servico_codigo === "comunicado-venda" ? "Comunicando ao órgão" : "Emitindo no órgão", icone: Loader2, feita: ok || falhou || cancelado, atual: !ok && !falhou && !cancelado });
   }
-  etapas.push(falhou
+  etapas.push(cancelado ? { nome: "Cancelado", icone: RotateCcw, feita: true } : falhou
     ? { nome: pedido.status_display, icone: X, erro: true }
     : { nome: "Concluído", icone: Check, feita: ok, atual: !ok && etapas.length === 1 });
   return (
@@ -49,11 +51,16 @@ export default function PedidoDetalhe() {
   const [erro, setErro] = useState("");
   const [verificando, setVerificando] = useState(false);
   const [baixando, setBaixando] = useState(false);
+  const [modalCancelamento, setModalCancelamento] = useState(false);
+  const [motivos, setMotivos] = useState(null);
+  const [motivo, setMotivo] = useState("");
+  const [erroCancelamento, setErroCancelamento] = useState("");
+  const [cancelando, setCancelando] = useState(false);
 
   const carregar = useCallback(() => api(`/pedidos/${id}/`).then(setPedido).catch((e) => setErro(e.message)), [id]);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
-    if (!pedido || !["PENDENTE", "PROCESSANDO", "ERRO"].includes(pedido.status)) return;
+    if (!pedido || !["PENDENTE", "PROCESSANDO", "ERRO", "CANCELANDO"].includes(pedido.status)) return;
     const t = setInterval(carregar, 30000);
     return () => clearInterval(t);
   }, [pedido, carregar]);
@@ -64,9 +71,37 @@ export default function PedidoDetalhe() {
     try {
       const p = await api(`/pedidos/${id}/atualizar/`, { metodo: "POST" });
       setPedido(p);
-      toast(p.status === "SUCESSO" ? "Documento pronto!" : ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status) ? p.mensagem : "Ainda em andamento. Avisaremos aqui quando ficar pronto.", ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status) ? "erro" : "info");
+      toast(p.status === "CANCELADO" ? "Cancelamento confirmado." : p.status === "SUCESSO" ? "Documento pronto!" : ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status) ? p.mensagem : "Ainda em andamento. Avisaremos aqui quando ficar pronto.", ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status) ? "erro" : "info");
     } catch (e) { toast(e.message, "erro"); }
     setVerificando(false);
+  };
+
+  const abrirCancelamento = async () => {
+    setModalCancelamento(true);
+    setMotivos(null);
+    setMotivo("");
+    setErroCancelamento("");
+    try {
+      const resposta = await api(`/pedidos/${id}/cancelamento/motivos/`);
+      setMotivos(resposta.motivos);
+    } catch (e) {
+      setErroCancelamento(e.message);
+      setMotivos([]);
+    }
+  };
+
+  const solicitarCancelamento = async () => {
+    setCancelando(true);
+    setErroCancelamento("");
+    try {
+      const p = await api(`/pedidos/${id}/cancelamento/`, { metodo: "POST", corpo: { motivo_id: motivo, confirmar: true } });
+      setPedido(p);
+      setModalCancelamento(false);
+      toast(p.mensagem, p.status === "CANCELADO" ? "ok" : "info");
+    } catch (e) {
+      setErroCancelamento(e.message);
+      await carregar();
+    } finally { setCancelando(false); }
   };
 
   const baixarDoc = async () => {
@@ -77,7 +112,7 @@ export default function PedidoDetalhe() {
 
   if (erro && !pedido) return <div className="aviso erro">{erro}</div>;
   if (!pedido) return <section className="cartao"><Esqueleto linhas={4} /></section>;
-  const aberto = ["PENDENTE", "PROCESSANDO"].includes(pedido.status);
+  const aberto = ["PENDENTE", "PROCESSANDO", "CANCELANDO"].includes(pedido.status);
   const dados = pedido.resultado?.dados ?? pedido.resultado;
   const temDados = pedido.status === "SUCESSO" && dados && typeof dados === "object" && Object.keys(dados).length > 0;
 
@@ -112,6 +147,26 @@ export default function PedidoDetalhe() {
             <Botao icone={RefreshCw} carregando={verificando} onClick={verificar}>Verificar andamento agora</Botao>
           )}
 
+          {pedido.cancelamento && pedido.cancelamento.mensagem !== pedido.mensagem && (
+            <div className={`aviso ${pedido.cancelamento.status === "CONFIRMADO" ? "ok" : "alerta"}`}>
+              {pedido.cancelamento.mensagem}
+            </div>
+          )}
+          {usuario.is_staff && pedido.cancelamento && (
+            <details className="mais">
+              <summary>Dados do cancelamento</summary>
+              <div className="resumo-linhas" style={{ marginTop: 12 }}>
+                <div><span>Solicitante</span><strong>{pedido.cancelamento.solicitante}</strong></div>
+                <div><span>Motivo</span><strong>{pedido.cancelamento.motivo}</strong></div>
+                <div><span>Solicitado em</span><strong>{dataHora(pedido.cancelamento.solicitado_em)}</strong></div>
+                {pedido.cancelamento.confirmado_em && <div><span>Confirmado em</span><strong>{dataHora(pedido.cancelamento.confirmado_em)}</strong></div>}
+              </div>
+            </details>
+          )}
+          {pedido.pode_cancelar && (
+            <Botao variante="perigo" icone={RotateCcw} onClick={abrirCancelamento}>Cancelar comunicado</Botao>
+          )}
+
           {usuario.is_staff && temDados && (
             <details className="mais" open={!pedido.tem_documento && !pedido.codigo_seguranca}>
               <summary>Ver todos os dados retornados</summary>
@@ -138,6 +193,22 @@ export default function PedidoDetalhe() {
           )}
         </section>
       </div>
+      <Modal aberto={modalCancelamento} titulo="Cancelar comunicado de venda"
+        onFechar={() => !cancelando && setModalCancelamento(false)}
+        rodape={<><Botao disabled={cancelando} onClick={() => setModalCancelamento(false)}>Voltar</Botao>
+          <Botao variante="perigo" carregando={cancelando} disabled={cancelando || !motivo || !motivos?.length} onClick={solicitarCancelamento}>Confirmar cancelamento</Botao></>}>
+        <p>Você está solicitando o cancelamento da comunicação da placa <strong>{pedido.placa}</strong>.</p>
+        <p className="suave" style={{ marginTop: 10 }}>O cancelamento depende da confirmação do órgão e não devolve valores automaticamente.</p>
+        {!motivos ? <Esqueleto linhas={2} /> : motivos.length > 0 ? (
+          <label className="campo" style={{ marginTop: 16 }}><span className="campo-rotulo">Motivo do cancelamento</span>
+            <select value={motivo} onChange={(e) => setMotivo(e.target.value)} disabled={cancelando}>
+              <option value="">Selecione o motivo</option>
+              {motivos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+            </select>
+          </label>
+        ) : !erroCancelamento && <div className="aviso alerta">Não há motivos disponíveis. Este comunicado não pode ser cancelado agora.</div>}
+        {erroCancelamento && <div className="aviso erro" role="alert">{erroCancelamento}</div>}
+      </Modal>
     </>
   );
 }

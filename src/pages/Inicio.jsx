@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Clock, CreditCard, FileText, Gift, Lock, QrCode, Wallet, Zap } from "lucide-react";
+import { ArrowRight, CreditCard, FileText, Gift, Lock, QrCode, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, brl, dataHora } from "../api";
@@ -7,6 +7,7 @@ import { Botao, Esqueleto, Modal, PlacaInput, PlacaMini, Status, useToast, Vazio
 import { useConfig } from "../config";
 import { iconeServico } from "../servicos";
 
+import EscolhaServico, { primeiroServico } from "../components/EscolhaServico";
 import ComunicadoVenda, { novoComunicado, validarComunicado } from "../components/ComunicadoVenda";
 import PixPagamento from "../components/PixPagamento";
 
@@ -27,7 +28,7 @@ export default function Inicio() {
   const [pix, setPix] = useState(null);
 
   useEffect(() => {
-    api("/servicos/").then((s) => { setServicos(s); if (s[0]) setServico(s[0].codigo); });
+    api("/servicos/").then((s) => { setServicos(s); setServico(primeiroServico(s)); });
     api("/pedidos/").then((r) => setRecentes(r.results.slice(0, 6)));
   }, []);
 
@@ -108,23 +109,7 @@ export default function Inicio() {
         <section className="cartao">
           <div className="passo"><span className="passo-num">1</span>Escolha o serviço</div>
           {!servicos ? <Esqueleto linhas={2} /> : (
-            <div className="servicos">
-              {servicos.map((s) => {
-                const Icone = iconeServico(s.codigo);
-                const ativo = servico === s.codigo;
-                return (
-                  <button type="button" key={s.codigo} className={`servico ${ativo ? "ativo" : ""}`} onClick={() => setServico(s.codigo)}>
-                    {ativo && <CheckCircle2 className="servico-check" size={20} />}
-                    <div className="servico-icone"><Icone size={22} /></div>
-                    <div><strong>{s.nome}</strong><p>{s.descricao}</p></div>
-                    <div className="servico-rodape">
-                      <span className="servico-preco">{brl(s.preco_centavos)}</span>
-                      <span className="servico-prazo">{s.formulario === "COMUNICADO_VENDA" ? <><Clock size={13} />Processamento pelo órgão</> : s.assincrono ? <><Clock size={13} />1 a 3 dias úteis</> : <><Zap size={13} />Na hora</>}</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <EscolhaServico servicos={servicos} servico={servico} onEscolher={setServico} />
           )}
 
           <div className="passo"><span className="passo-num">2</span>Digite a placa do veículo</div>

@@ -681,3 +681,8 @@ details.mais summary { cursor: pointer; font-weight: 600; color: var(--texto-2);
 .meio-recarga button.ativo { border-color: var(--primaria); background: var(--primaria-fundo); }
 .meio-recarga button:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 560px) { .meio-recarga { grid-template-columns: 1fr; } }
+.servico.em-breve { cursor: default; opacity: .6; }
+.servico.em-breve:hover { border-color: var(--borda); transform: none; }
+.servico-preco small { font-size: .72rem; font-weight: 500; color: var(--texto-2); letter-spacing: 0; }
+.servico-detalhe { margin: -12px 0 28px; }
+.servico-detalhe select { width: 100%; }

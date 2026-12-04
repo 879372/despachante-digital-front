@@ -19,7 +19,7 @@ export default function PedidoPublico() {
   }).catch(() => setErro(true)), [token]);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
-    if (!p || !["PENDENTE", "PROCESSANDO", "ERRO"].includes(p.status)) return;
+    if (!p || !["PENDENTE", "PROCESSANDO", "ERRO", "CANCELANDO"].includes(p.status)) return;
     const t = setInterval(carregar, 30000);
     return () => clearInterval(t);
   }, [p, carregar]);
@@ -33,11 +33,12 @@ export default function PedidoPublico() {
   if (erro) return <LayoutPublico><section className="cartao retorno-pagamento"><h1>Link inválido ou expirado</h1><p className="suave">Confira o link recebido por e-mail.</p><Link to="/"><Botao variante="primario">Ir para o início</Botao></Link></section></LayoutPublico>;
   if (!p) return <LayoutPublico><section className="cartao" style={{ maxWidth: 720, margin: "24px auto" }}><Esqueleto linhas={4} /></section></LayoutPublico>;
 
-  const aberto = ["PENDENTE", "PROCESSANDO"].includes(p.status);
+  const aberto = ["PENDENTE", "PROCESSANDO", "CANCELANDO"].includes(p.status);
+  const cancelado = p.status === "CANCELADO";
   const falhou = ["FALHA", "SEM_RESULTADO", "ERRO"].includes(p.status);
   const etapas = [{ n: "Pago", I: Send, feita: true }];
-  if (p.assincrono) etapas.push({ n: "Emitindo no órgão", I: Loader2, feita: !aberto, atual: aberto });
-  etapas.push(falhou ? { n: p.status_display, I: X, erro: true } : { n: "Concluído", I: Check, feita: p.status === "SUCESSO", atual: aberto && !p.assincrono });
+  if (p.assincrono) etapas.push({ n: p.status === "CANCELANDO" ? "Cancelamento" : "Emitindo no órgão", I: Loader2, feita: !aberto, atual: aberto });
+  etapas.push(cancelado ? { n: "Cancelado", I: RotateCcw, feita: true } : falhou ? { n: p.status_display, I: X, erro: true } : { n: "Concluído", I: Check, feita: p.status === "SUCESSO", atual: aberto && !p.assincrono });
 
   return (
     <LayoutPublico>

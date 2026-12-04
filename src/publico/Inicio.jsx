@@ -1,6 +1,6 @@
 import {
-  ArrowLeft, ArrowRight, CheckCircle2, Clock, CreditCard, ExternalLink, History, Lock, Mail, QrCode, Search,
-  ShieldCheck, Zap,
+  ArrowLeft, ArrowRight, CreditCard, ExternalLink, History, Lock, Mail, QrCode, Search,
+  ShieldCheck,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -8,6 +8,7 @@ import { api, brl, dataHora } from "../api";
 import { Botao, Campo, Esqueleto, Modal, PlacaInput, PlacaMini, Status, useToast } from "../components/ui";
 import { emailValido, mascaraTelefone, telefoneValido } from "../mascaras";
 import { iconeServico } from "../servicos";
+import EscolhaServico, { primeiroServico } from "../components/EscolhaServico";
 import { tokenPorRef } from "./armazenamento";
 import LayoutPublico from "./LayoutPublico";
 
@@ -30,7 +31,7 @@ export default function InicioPublico() {
   const [modalLinks, setModalLinks] = useState(false);
   const secao = useRef(null);
 
-  useEffect(() => { api("/publico/servicos/").then((s) => { setServicos(s); if (s[0]) setServico(s[0].codigo); }).catch(() => setServicos([])); }, []);
+  useEffect(() => { api("/publico/servicos/").then((s) => { setServicos(s); setServico(primeiroServico(s)); }).catch(() => setServicos([])); }, []);
 
   const consultar = async (e) => {
     e?.preventDefault();
@@ -108,23 +109,7 @@ export default function InicioPublico() {
               {!servicos ? <Esqueleto linhas={2} /> : servicos.length === 0 ? (
                 <p className="suave">Nenhum serviço disponível no momento.</p>
               ) : (
-                <div className="servicos">
-                  {servicos.map((s) => {
-                    const I = iconeServico(s.codigo);
-                    const ativo = servico === s.codigo;
-                    return (
-                      <button type="button" key={s.codigo} className={`servico ${ativo ? "ativo" : ""}`} onClick={() => setServico(s.codigo)}>
-                        {ativo && <CheckCircle2 className="servico-check" size={20} />}
-                        <div className="servico-icone"><I size={22} /></div>
-                        <div><strong>{s.nome}</strong><p>{s.descricao}</p></div>
-                        <div className="servico-rodape">
-                          <span className="servico-preco">{brl(s.preco_centavos)}</span>
-                          <span className="servico-prazo">{s.formulario === "COMUNICADO_VENDA" ? <><Clock size={13} />Processamento pelo órgão</> : s.assincrono ? <><Clock size={13} />1 a 3 dias úteis</> : <><Zap size={13} />Na hora</>}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                <EscolhaServico servicos={servicos} servico={servico} onEscolher={setServico} />
               )}
 
               <form onSubmit={pagar} noValidate>

@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, brl, dataHora } from "../api";
 import { Botao, Esqueleto, PlacaMini, Status, Vazio } from "../components/ui";
 
-const FILTROS = [["", "Todos"], ["PROCESSANDO", "Em andamento"], ["SUCESSO", "Concluídos"], ["FALHA", "Com falha"], ["ERRO", "Requer atenção"]];
+const FILTROS = [["", "Todos"], ["PROCESSANDO", "Em andamento"], ["SUCESSO", "Concluídos"], ["FALHA", "Com falha"], ["ERRO", "Requer atenção"], ["CANCELANDO", "Cancelamento em verificação"], ["CANCELADO", "Cancelados"]];
 
 export default function Pedidos() {
   const [dados, setDados] = useState(null);
