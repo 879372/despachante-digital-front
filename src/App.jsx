@@ -118,7 +118,6 @@ function AreaLogada({ usuario, sair, tema, alternarTema, local }) {
           <div className="cartao-saldo">
             <span>Seu saldo</span>
             <strong>{brl(usuario.saldo_centavos)}</strong>
-            <Link to="/carteira"><Plus size={14} />Adicionar saldo</Link>
           </div>
           <div className="perfil">
             <div className="avatar">{iniciais}</div>

@@ -18,7 +18,7 @@ export function LayoutPublico({ children }) {
           <ul>
             <li><FileCheck2 />CRLV-e digital em PDF</li>
             <li><KeyRound />Código de segurança do CRV na hora</li>
-            <li><Wallet />Saldo pré-pago com recarga via PIX</li>
+            <li><Wallet />Escolha o serviço e pague por Pix ou cartão</li>
             <li><Gift />Indique amigos e ganhe {brl(cfg.bonus_indicacao_centavos)} por indicação</li>
           </ul>
         </div>

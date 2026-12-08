@@ -11,7 +11,7 @@ export default function Indicacoes() {
   if (!d) return <section className="cartao"><Esqueleto linhas={4} /></section>;
 
   const bonus = brl(d.bonus_centavos);
-  const quando = d.gatilho === "cadastro" ? "assim que a conta da pessoa for criada" : "quando a pessoa fizer a primeira recarga";
+  const quando = d.gatilho === "cadastro" ? "assim que a conta da pessoa for criada" : "quando a pessoa fizer o primeiro pagamento";
   const mensagem = `Uso esse sistema para tirar CRLV-e, código de segurança do CRV e consultas veiculares. Peça seu acesso à equipe informando meu código ${d.codigo} e ganhe ${bonus} de saldo.`;
 
   const copiar = async (texto, aviso) => {
@@ -70,7 +70,7 @@ export default function Indicacoes() {
                 <div className="item" key={n}>
                   <div className="avatar">{i.nome.slice(0, 2).toUpperCase()}</div>
                   <div className="item-corpo"><strong>{i.nome}</strong><span>Cadastro em {dataHora(i.desde)}</span></div>
-                  <Status valor={i.bonus_pago ? "APROVADA" : "AGUARDANDO"} texto={i.bonus_pago ? `+${bonus}` : "Aguardando recarga"} />
+                  <Status valor={i.bonus_pago ? "APROVADA" : "AGUARDANDO"} texto={i.bonus_pago ? `+${bonus}` : "Aguardando pagamento"} />
                 </div>
               ))}
             </div>

@@ -1,35 +1,36 @@
 import { CreditCard, Lock, QrCode, Wallet } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { api, brl } from "../api";
 import { useAuth } from "../auth";
-import { useConfig } from "../config";
 import PixPagamento from "./PixPagamento";
 import { Botao, Modal, PlacaMini, useToast } from "./ui";
 
 /** Quanto o despachante paga e por onde, para o serviço escolhido. */
 export function usePagamento(escolhido) {
   const { usuario } = useAuth();
-  const cfg = useConfig();
   const comunicado = escolhido?.formulario === "COMUNICADO_VENDA";
   const preco = escolhido?.preco_centavos || 0;
-  // Todos os serviços usam o saldo do cliente. Se faltar:
-  // - CRLV, código de segurança e consultas: paga a diferença pelo meio do serviço (Pix Buscars ou InfinitePay);
-  // - comunicado de venda (outra API): a diferença é sempre paga pelo checkout.
+  // Consulta veicular exige Pix direto da BuscarAPI pelo valor integral, sem usar saldo interno.
+  // Comunicado de venda pode usar o saldo interno e cobra a diferença pelo checkout.
   const semSaldo = !!escolhido && usuario.saldo_centavos < preco;
-  // O meio vem de cada serviço (Gestão → Serviços); sem ele, o padrão da Gestão.
+  // O meio vem da regra do serviço: BuscarAPI exige Pix direto; comunicado usa InfinitePay.
   const pg = escolhido?.pagamento;
-  const pixDireto = pg ? pg.meio === "FONTE" : (!comunicado && cfg.recarga_meio === "FONTE");
-  const pagavel = pg ? pg.ativo : (comunicado ? cfg.checkout_ativo : cfg.recarga_ativa);
-  const minimo = pg ? pg.minimo_centavos : (comunicado ? 100 : (cfg.recarga_minimo_centavos || 100));
-  const falta = semSaldo ? Math.max(preco - usuario.saldo_centavos, minimo) : 0;
-  const pagarOnline = semSaldo && pagavel;
-  return { comunicado, preco, semSaldo, pixDireto, falta, pagarOnline, temSaldoParcial: usuario.saldo_centavos > 0 };
+  const pixDireto = pg ? pg.meio === "FONTE" : false;
+  const pagavel = pg ? pg.ativo : false;
+  const minimo = pg?.minimo_centavos || 0;
+  const falta = pixDireto ? Math.max(preco, minimo) : (semSaldo ? Math.max(preco - usuario.saldo_centavos, minimo) : 0);
+  const pagarOnline = (semSaldo || pixDireto) && pagavel;
+  return { comunicado, preco, semSaldo, pixDireto, falta, pagarOnline, pagavel,
+    temSaldoParcial: usuario.saldo_centavos > 0 && !pixDireto };
 }
 
 /** Caixa "A pagar" ou aviso de saldo, logo acima do botão de continuar. */
 export function ResumoPagamento({ pg }) {
   const { usuario } = useAuth();
+  if (pg.pixDireto && !pg.pagavel) {
+    return <div className="aviso alerta"><Wallet size={18} /><span>O Pix direto da BuscarAPI está indisponível agora. Tente mais tarde ou fale com a equipe.</span></div>;
+  }
   if (pg.pagarOnline) {
     return (
       <div className="caixa-pagar">
@@ -46,7 +47,7 @@ export function ResumoPagamento({ pg }) {
   return pg.comunicado ? (
     <div className="aviso alerta"><CreditCard size={18} /><span>O pagamento online está indisponível agora. Tente mais tarde ou fale com a gente pelo chat.</span></div>
   ) : (
-    <div className="aviso alerta"><Wallet size={18} /><span>Seu saldo não cobre este serviço. <Link to="/carteira">Adicionar saldo</Link></span></div>
+    <div className="aviso alerta"><Wallet size={18} /><span>Seu saldo não cobre este serviço. O pagamento online deste serviço está indisponível; tente mais tarde ou fale com a equipe.</span></div>
   );
 }
 

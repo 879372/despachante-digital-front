@@ -58,6 +58,7 @@ export default function InicioPublico() {
 
   const escolhido = servicos?.find((s) => s.codigo === servico);
   const comunicado = escolhido?.formulario === "COMUNICADO_VENDA";
+  const valorPagamento = escolhido?.valor_pagamento_centavos || escolhido?.preco_centavos || 0;
   const erros = useMemo(() => {
     const e = {};
     if (form.nome.trim().split(/\s+/).length < 2) e.nome = "Informe nome e sobrenome.";
@@ -76,7 +77,8 @@ export default function InicioPublico() {
     setEnviando(true);
     try {
       const r = await api("/publico/pagar/", { metodo: "POST", corpo: { servico, placa: placaConfirmada, ...form, ...(comunicado ? { dados } : {}) } });
-      window.location.href = r.url;
+      if (r.url) window.location.href = r.url;
+      else window.location.href = `/c/retorno?cobranca=${encodeURIComponent(r.cobranca)}&t=${encodeURIComponent(r.token)}`;
     } catch (err) {
       const campo = err.dados && Object.entries(err.dados).find(([k]) => k !== "detail");
       toast(err.dados?.detail || (campo ? err.message : err.message), "erro");
@@ -88,7 +90,7 @@ export default function InicioPublico() {
     <LayoutPublico menu={!placaConfirmada}>
       <section className="hero">
         <div className="hero-texto">
-          <span className="hero-selo"><ShieldCheck size={14} />Sem cadastro · Pix ou cartão em até 12x</span>
+          <span className="hero-selo"><ShieldCheck size={14} />Sem cadastro · pagamento conforme o serviço</span>
           <h1>Documentos e consultas do seu veículo, <span>direto pela placa.</span></h1>
           <p>Emita o CRLV-e, recupere o código de segurança do CRV, comunique a venda ao DETRAN ou consulte débitos, leilão e roubo antes de comprar um usado.</p>
           <ul className="hero-lista">
@@ -171,13 +173,13 @@ export default function InicioPublico() {
                   <div className="caixa-pagar">
                     <div className="resumo-linhas">
                       <div><span>{escolhido.nome}</span><strong><PlacaMini placa={placaConfirmada} /></strong></div>
-                      <div className="total"><span>Total</span><strong>{brl(escolhido.preco_centavos)}</strong></div>
+                      <div className="total"><span>Total</span><strong>{brl(valorPagamento)}</strong></div>
                     </div>
-                    <div className="formas"><span><QrCode size={14} />Pix</span><span><CreditCard size={14} />Cartão em até 12x</span><span><Lock size={14} />Pagamento seguro</span></div>
+                    <div className="formas"><span><QrCode size={14} />Pix{comunicado ? " ou cartão" : " direto à BuscarAPI"}</span>{comunicado && <span><CreditCard size={14} />Até 12x</span>}<span><Lock size={14} />Pagamento seguro</span></div>
                   </div>
                 )}
                 <Botao variante="primario" className="btn-grande" icone={Lock} carregando={enviando} disabled={!escolhido}>
-                  {escolhido ? `Pagar ${brl(escolhido.preco_centavos)} e solicitar` : "Escolha um serviço"}
+                  {escolhido ? `Pagar ${brl(valorPagamento)} e solicitar` : "Escolha um serviço"}
                 </Botao>
               </form>
             </section>

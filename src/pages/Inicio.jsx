@@ -7,7 +7,7 @@ import { Botao, Esqueleto, PlacaInput, PlacaMini, Status, Vazio } from "../compo
 import { useConfig } from "../config";
 import { iconeServico } from "../servicos";
 
-import EscolhaServico, { primeiroServico } from "../components/EscolhaServico";
+import EscolhaServico from "../components/EscolhaServico";
 import ComunicadoVenda, { novoComunicado, validarComunicado } from "../components/ComunicadoVenda";
 import { ConfirmarSolicitacao, ResumoPagamento, usePagamento } from "../components/Solicitacao";
 
@@ -25,7 +25,7 @@ export default function Inicio() {
   const [recentes, setRecentes] = useState(null);
 
   useEffect(() => {
-    api("/servicos/").then((s) => { setServicos(s); setServico(primeiroServico(s)); });
+    api("/servicos/").then(setServicos);
     api("/pedidos/").then((r) => setRecentes(r.results.slice(0, 6)));
   }, []);
 
@@ -60,7 +60,7 @@ export default function Inicio() {
           )}
 
           <div className="passo"><span className="passo-num">2</span>Digite a placa do veículo</div>
-          <PlacaInput valor={placa} onChange={setPlaca} onKeyDown={(e) => e.key === "Enter" && placaValida && escolhido && (!semSaldo || pagarOnline) && continuar()} />
+          <PlacaInput valor={placa} onChange={setPlaca} onKeyDown={(e) => e.key === "Enter" && placaValida && escolhido && ((!semSaldo && !pg.pixDireto) || pagarOnline) && continuar()} />
           <p className="suave" style={{ textAlign: "center", margin: "10px 0 22px" }}>
             {placa.length === 7 && !placaValida ? <span style={{ color: "var(--vermelho)" }}>Placa inválida</span> : "Padrão antigo (ABC1234) ou Mercosul (ABC1D23)"}
           </p>
@@ -69,10 +69,9 @@ export default function Inicio() {
 
           <ResumoPagamento pg={pg} />
           <Botao variante="primario" className="btn-grande" icone={pagarOnline ? Lock : ArrowRight}
-            disabled={!placaValida || !escolhido || (semSaldo && !pagarOnline)} onClick={continuar}>
+            disabled={!placaValida || !escolhido || ((semSaldo || pg.pixDireto) && !pg.pagavel)} onClick={continuar}>
             {pagarOnline ? `Pagar ${brl(falta)} e solicitar` : "Continuar"}
           </Botao>
-          {pagarOnline && <p className="suave" style={{ textAlign: "center", marginTop: 10 }}>ou <Link to="/carteira">adicione saldo</Link> para pagar várias consultas</p>}
         </section>
 
         <section className="cartao">

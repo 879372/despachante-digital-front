@@ -62,7 +62,7 @@ export default function PixPagamento({ cobranca, onFechar, onPago, titulo = "Pag
           </div>
           <div className="aviso info pix-espera">
             <Loader2 size={18} className="girar" />
-            <span>Aguardando o pagamento. Assim que o banco confirmar, o saldo entra sozinho{expira ? `. Válido até ${expira}` : ""}.</span>
+            <span>Aguardando o pagamento. Assim que o banco confirmar, o serviço será solicitado automaticamente{expira ? `. Válido até ${expira}` : ""}.</span>
           </div>
         </div>
       )}

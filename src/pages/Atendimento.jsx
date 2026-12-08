@@ -10,8 +10,8 @@ import { mascaraDocumento, mascaraTelefone } from "../mascaras";
 const RESPOSTAS = [
   "Olá! Já estou verificando para você.",
   "O CRLV-e é emitido pelo órgão em até 3 dias úteis. Avisaremos assim que ficar pronto.",
-  "Pagamento confirmado e saldo liberado! ✅",
-  "Para adicionar saldo, vá em Carteira > Adicionar saldo e pague por Pix ou cartão.",
+  "Pagamento confirmado e serviço solicitado! ✅",
+  "Escolha o serviço na página inicial para conferir o valor e fazer o pagamento por Pix ou cartão.",
 ];
 
 export default function Atendimento({ aoLer }) {
